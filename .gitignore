@@ -1,0 +1,15 @@
+# nunca subir: dados, projetos, logs e copias de seguranca
+saida/
+anexos/
+previas/
+instalacao/saida/
+__pycache__/
+*.pyc
+*.log
+*.bak*
+*.part
+config.json
+clones_*.json
+vozes_*.json
+duracoes.json
+reserva/

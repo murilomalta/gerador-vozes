@@ -1,0 +1,1709 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Vozes D1</title>
+<link rel="icon" href="/gerador.ico">
+<style>
+  /* ===== TOKENS (skill interface-d1): escuro + verde-sálvia + botão de ação amarelo ===== */
+  :root { color-scheme:dark; --bg:#141515; --card:#1b1c1c; --card2:#232424; --side:#18191a; --tx:#ededea; --mut:#abaaa5; --bd:#2f3030;
+          --ac:#659167; --ac2:#8fc091; --am:#ffc504; --warn:#f2c94c; --er:#e0605c; --soft:#222a23; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:13.5px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--tx); overflow:hidden; display:flex; flex-direction:column; }
+  input[type=text], select, textarea { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--bd); border-radius:8px; padding:7px 10px; }
+  textarea { resize:none; overflow:hidden; width:100%; }
+  button { white-space:nowrap; font:inherit; border:1px solid var(--bd); background:var(--card2); color:var(--tx); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { filter:brightness(1.15); }
+  button:disabled { opacity:.5; cursor:default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid var(--ac2); outline-offset:1px; }
+  .pri { background:var(--am) !important; border-color:var(--am) !important; color:#000 !important; font-weight:700; padding:9px 18px; }
+  .mini { padding:3px 9px; font-size:12px; color:var(--mut); }
+  .esc { display:none !important; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .desc { color:var(--mut); font-size:12px; }
+  .grow { flex:1; }
+  /* cabeçalho + barra do projeto */
+  header { min-height:50px; display:flex; align-items:center; gap:10px; padding:6px 14px; border-bottom:1px solid var(--bd); background:var(--card); flex:none; flex-wrap:wrap; }
+  header img { width:22px; height:22px; }
+  #titulo { width:230px; max-width:100%; font-weight:700; background:transparent; border-color:transparent; }
+  #titulo:hover, #titulo:focus { border-color:var(--bd); background:var(--bg); }
+  .pill { font-size:12px; padding:4px 10px; border-radius:20px; border:1px solid var(--bd); white-space:nowrap; background:transparent; color:var(--tx); }
+  .pill.ok { color:var(--ac2); border-color:var(--ac); } .pill.er { color:var(--er); border-color:var(--er); }
+  .pill.ger { background:var(--am); color:#000; border-color:var(--am); font-weight:700; }
+  .pessoa { border-radius:20px; display:inline-flex; gap:7px; align-items:center; padding:4px 11px; font-size:12.5px; max-width:260px; }
+  .pessoa .n { font-weight:700; } .pessoa .v { color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pessoa.falta .v { color:var(--am); }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+  .chave { display:inline-flex; cursor:pointer; } .chave input { position:absolute; opacity:0; width:0; height:0; }
+  .chave span { width:36px; height:20px; border-radius:10px; background:#555655; position:relative; transition:background .15s; }
+  .chave span::after { content:""; position:absolute; left:2px; top:2px; width:16px; height:16px; border-radius:50%; background:#ededea; transition:left .15s; }
+  .chave input:checked + span { background:var(--ac); } .chave input:checked + span::after { left:18px; } .chave input:disabled + span { opacity:.5; }
+  .chave input:focus-visible + span { outline:2px solid var(--ac2); }
+  .seg { display:inline-flex; border:1px solid var(--bd); border-radius:8px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; background:transparent; padding:4px 10px; }
+  .seg button.on { background:var(--ac); color:#fff; font-weight:700; }
+  /* corpo: lista + fala */
+  .app { flex:1; display:flex; min-height:0; }
+  .lista-falas { width:280px; flex:none; border-right:1px solid var(--bd); overflow:auto; padding:8px; }
+  .it { display:grid; grid-template-columns:4px 24px minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; border:1px solid transparent; width:100%; background:transparent; text-align:left; color:var(--tx); }
+  .it:hover { background:var(--card2); }
+  .it.on { background:var(--card2); border-color:var(--ac); }
+  .it .bar { height:20px; border-radius:2px; }
+  .it .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+  .it .t { color:var(--mut); font-size:12px; font-variant-numeric:tabular-nums; }
+  .it .dir2 { display:flex; gap:6px; align-items:center; }
+  .it .lixo { font-size:13px; padding:2px 5px; border-radius:6px; opacity:.45; cursor:pointer; filter:grayscale(1); }
+  .it:hover .lixo, .it.on .lixo { opacity:.8; }
+  .it .lixo:hover { opacity:1; filter:none; background:rgba(224,96,92,.18); }
+  .chipst { font-size:11px; padding:1px 7px; border-radius:20px; border:1px solid var(--bd); color:var(--mut); white-space:nowrap; }
+  .chipst.ok { color:var(--ac2); border-color:var(--ac); }
+  .chipst.mud { color:#000; background:var(--am); border-color:var(--am); font-weight:700; }
+  .chipst.red { color:#fff; background:var(--er); border-color:var(--er); font-weight:700; }
+  .chipst.voz { color:#000; background:var(--ac2); border-color:var(--ac2); font-weight:700; }
+  .centro { flex:1; min-width:0; overflow:auto; padding:22px 34px; position:relative; }
+  .fg-topo { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .fg-topo select.quem { font-weight:700; font-size:15px; max-width:240px; }
+  .texto { font-size:21px; line-height:1.7; margin:0 0 14px; }
+  textarea.texto { background:var(--card); padding:12px 14px; display:block; }
+  .fr { border-radius:4px; padding:1px 3px; cursor:pointer; }
+  .fr:hover { background:rgba(255,255,255,.07); }
+  .fr.agora { background:rgba(101,145,103,.45); }
+  .fr.mud { background:rgba(255,197,4,.14); border-bottom:2px solid var(--am); cursor:default; }
+  .fr.marc { text-decoration:underline wavy var(--er); text-underline-offset:5px; }
+  .aviso { border-radius:8px; padding:9px 12px; margin:0 0 12px; border:1px solid var(--ac); background:var(--soft); font-size:13px; display:flex; gap:10px; align-items:center; }
+  .aviso.er { border-color:var(--er); color:#ffb3b0; } .aviso.warn { border-color:var(--warn); }
+  .aviso .x { margin-left:auto; }
+  .reacoes { margin-top:18px; border-top:1px solid var(--bd); padding-top:12px; }
+  .pdl { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px; }
+  .pdl select { min-width:0; flex:0 1 170px; } .pdl button { flex:none; }
+  #baixaTrecho { position:fixed; z-index:20; background:var(--card); border:1px solid var(--ac); border-radius:10px; padding:5px; display:flex; gap:5px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #baixaTrecho button { white-space:nowrap; }
+  #karaoke { padding-top:34px; }   /* espaço para o menuzinho da frase verde não tapar os botões de cima */
+  #menuFrase { position:fixed; z-index:19; background:var(--card); border:1px solid var(--ac); border-radius:10px; padding:4px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #menuFrase button { white-space:nowrap; }
+  .vvar { display:grid; grid-template-columns:42px minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--bd); border-radius:8px; margin-top:6px; min-height:44px; }
+  .vvar.toca { border-color:var(--ac); background:var(--soft); }
+  .vvar.vaga { color:var(--mut); border-style:dashed; }
+  .visao { padding:12px 10px; border-bottom:1px solid var(--bd); display:grid; grid-template-columns:150px minmax(0,1fr); gap:12px; cursor:pointer; border-radius:6px; }
+  .visao:hover { background:var(--card2); }
+  /* começo (sem copy) */
+  .comeco { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; overflow:auto; }
+  .drop { border:2px dashed var(--bd); border-radius:14px; padding:60px 40px; text-align:center; cursor:pointer; color:var(--mut); width:min(720px, 100%); transition:.15s; }
+  .drop.over, .drop:hover { border-color:var(--ac); background:var(--soft); color:var(--tx); }
+  .drop b { color:var(--tx); font-size:19px; display:block; margin-bottom:6px; }
+  /* rodapé: um player, um botão */
+  /* conta + modelo junto do botão Gerar (prévia 2, escolhida em 15/11/2026) */
+  .contas { display:inline-flex; border:1px solid var(--bd); border-radius:10px; overflow:hidden; }
+  .contas button { border:0; border-right:1px solid var(--bd); border-radius:0; background:transparent; padding:4px 11px; line-height:1.2; text-align:left; }
+  .contas button:last-child { border-right:0; }
+  .contas button small { display:block; font-size:10.5px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .contas button.on { background:var(--ac); color:#fff; } .contas button.on small { color:#e6efe6; }
+  .contas button.zero:not(.on) b { color:var(--mut); } .contas button.zero small { color:var(--er); }
+  #modelo { padding:5px 8px; max-width:190px; }
+  /* Pesquisa emoção Eleven Labs (21/11/2026): a emoção fica no texto como [whispers] e aparece como etiqueta */
+  .etq { color:var(--ac2); background:rgba(143,192,145,.13); border-radius:5px; padding:0 5px; font-size:.72em; vertical-align:.15em; cursor:pointer; white-space:nowrap; }
+  .etq:hover { background:rgba(224,96,92,.22); color:#ffb3b0; text-decoration:line-through; }
+  .emo { position:relative; margin:0 0 14px; max-width:520px; }
+  #emoBusca { width:100%; }
+  #emoLista { position:absolute; z-index:22; left:0; right:0; top:calc(100% + 4px); max-height:320px; overflow:auto; background:var(--card); border:1px solid var(--bd); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.55); padding:4px; }
+  .emoCat { font-size:11px; color:var(--mut); padding:8px 10px 3px; font-weight:600; }
+  .emoIt { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; width:100%; text-align:left; background:transparent; border:0; padding:6px 10px; border-radius:6px; }
+  .emoIt:hover, .emoIt.on { background:var(--card2); filter:none; }
+  .emoIt small { color:var(--mut); font-family:Consolas, monospace; }
+  .rodape { flex:none; background:var(--card); border-top:1px solid var(--bd); padding:10px 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .barra { flex:1; min-width:120px; height:8px; background:var(--bd); border-radius:4px; position:relative; cursor:pointer; }
+  .barra i { position:absolute; left:0; top:0; bottom:0; background:var(--ac2); border-radius:4px; pointer-events:none; }
+  .tecla { font:11px Consolas, monospace; border:1px solid var(--bd); border-radius:4px; padding:0 5px; color:var(--mut); }
+  .faixa-erro { position:fixed; top:0; left:0; right:0; z-index:40; background:var(--er); color:#fff; text-align:center; padding:8px; font-weight:600; }
+  /* gaveta do histórico */
+  .gaveta { position:fixed; left:0; top:0; bottom:0; width:min(300px, 86vw); background:var(--side); border-right:1px solid var(--bd); z-index:28; padding:12px 10px; overflow:auto; box-shadow:8px 0 30px rgba(0,0,0,.6); }
+  .proj { padding:8px 10px; border-radius:8px; width:100%; text-align:left; border:0; background:transparent; color:var(--tx); border-left:3px solid transparent; display:block; white-space:normal; }
+  .proj:hover { background:var(--card2); }
+  .proj b { display:block; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .proj span { color:var(--mut); font-size:11.5px; }
+  .proj.on { background:var(--card2); border-left-color:var(--ac); }
+  /* painéis */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:30; }
+  .modal .cx { width:min(520px, 94vw); background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; box-shadow:0 20px 60px rgba(0,0,0,.6); max-height:90vh; overflow:auto; }
+  .prog { height:8px; background:var(--bd); border-radius:4px; overflow:hidden; margin:12px 0 8px; }
+  .prog div { height:100%; background:var(--ac); width:0; transition:width .3s; }
+  #log { font:12px/1.55 Consolas, monospace; white-space:pre-wrap; max-height:220px; overflow:auto; background:var(--bg); border-radius:8px; padding:10px; margin-top:10px; color:var(--mut); }
+  /* painel de voz: abre ao lado; a tela continua à vista */
+  #modalVoz { background:transparent; justify-content:flex-end; align-items:stretch; pointer-events:none; z-index:25; }
+  .cxv { pointer-events:auto; width:min(460px, 100vw) !important; max-height:none !important; border-radius:0 !important; display:flex; flex-direction:column; padding:14px !important; overflow:hidden !important; }
+  .cxv input[type=text] { width:100%; }
+  .vlist { overflow-y:auto; border:1px solid var(--bd); border-radius:8px; flex:1; min-height:120px; }
+  .vrow { display:grid; grid-template-columns:42px minmax(0,1fr) auto; gap:10px; align-items:center; padding:7px 10px; border-bottom:1px solid var(--bd); cursor:pointer; border-left:3px solid transparent; }
+  .vrow:last-child { border-bottom:0; } .vrow:hover { background:var(--card2); }
+  .vrow.on { background:var(--soft); border-left-color:var(--ac); }
+  .vrow .d { color:var(--mut); font-size:12px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .chip { border-radius:20px; padding:4px 12px; font-size:12px; }
+  .chip.on { background:var(--ac); color:#fff; border-color:var(--ac); }
+  .lista { max-height:340px; overflow-y:auto; overflow-x:hidden; border:1px solid var(--bd); border-radius:8px; padding:4px 0; display:grid; grid-template-columns:1fr 1fr; align-content:start; }
+  .lista label { display:flex; gap:8px; align-items:center; padding:3px 10px; font-size:13px; cursor:pointer; min-width:0; }
+  .lista label span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lista label small { color:var(--mut); }
+  #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:var(--card2); border:1px solid var(--ac); border-radius:10px; padding:10px 16px; z-index:50; max-width:min(640px,92vw); box-shadow:0 8px 30px rgba(0,0,0,.5); }
+  #toast.er { border-color:var(--er); color:#ffb3b0; }
+  @media (max-width: 800px) {
+    .app { flex-direction:column; } .lista-falas { width:auto; max-height:34vh; border-right:0; border-bottom:1px solid var(--bd); }
+    .centro { padding:14px; } .texto { font-size:17px; } #pNome { display:none; } #pBarra { order:9; flex-basis:100%; } #titulo { width:150px; }
+    .lista { grid-template-columns:1fr; } .pessoa { max-width:190px; } .visao { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<div class="faixa-erro esc" id="faixaNova" style="background:var(--ac);cursor:pointer;position:static;flex:none" title="clique para recarregar">Tem uma versão nova do Gerador. Clique aqui para recarregar quando puder (o que já foi gerado continua salvo; mudança não aplicada se perde).</div>
+<div class="faixa-erro esc" id="faixa">O programa parou de responder. Abra de novo pelo atalho "Gerador de Vozes D1" (o que já foi gerado está salvo).</div>
+<header>
+  <button id="btMenu" title="projetos e vozes à disposição">☰</button>
+  <img src="/gerador.ico" alt="">
+  <input type="text" id="titulo" placeholder="Nome do projeto" title="nome do projeto (vira o nome da pasta)">
+  <!-- 20/11/2026: Murilo pediu para tirar da tela a fila de pessoas, "Abrir pasta" (o XML já abre a pasta), a pílula
+       "● HeyGen" (a conta aparece no rodapé), ⏮/⏭ (setas ↑/↓ continuam) e 1x/2x/4x + "seguir" (fica sempre ligado).
+       Os elementos ficam escondidos (classe esc) para o código que os usa continuar funcionando. Trocar voz e acrescentar
+       pessoa: na barra da fala (botão da voz e "+ outra pessoa…" em quem fala). -->
+  <div class="row esc" id="elenco" style="gap:6px"></div>
+  <span class="grow"></span>
+  <div class="row esc" id="ctrlPodcast" style="gap:8px">
+    <label class="chave" title="monta a conversa em camadas e prepara tudo sozinho"><input type="checkbox" id="pdLig"><span></span></label><b>Podcast</b>
+    <span class="seg esc" id="pdNivel"><button data-pq="sem">Sem reações</button><button data-pq="pouco">Pouco</button><button data-pq="medio">Médio</button><button data-pq="bastante">Bastante</button></span>
+    <span class="desc" id="pdEstado"></span>
+  </div>
+  <div class="row esc" id="ctrlSaida" style="gap:6px"><button class="mini" id="btXml" title="escolha a pasta: sai o XML + a pasta &quot;Arquivos - ...&quot; com os áudios, que podem ser movidos juntos">⬇ Salvar XML…</button><button class="mini esc" id="btPasta">Abrir pasta</button></div>
+  <button class="pill ger esc" id="pillGer"></button><span class="pill esc" id="status">conectando…</span>
+</header>
+
+<!-- começo: sem copy ainda -->
+<div class="comeco" id="comeco">
+  <div class="drop" id="drop"><b>Solte a copy aqui, ou clique para escolher</b>.txt, .docx (Word) ou .pages (Mac) · o app separa quem fala
+    <input type="file" id="arqCopy" accept=".txt,.docx,.pages,.md" class="esc"></div>
+  <div class="row" style="margin-top:12px"><button id="btColar">ou colar o texto</button></div>
+  <div id="caixaColar" class="esc" style="margin-top:10px;width:min(720px,100%)">
+    <textarea id="roteiro" rows="8" style="resize:vertical;overflow:auto" placeholder="Cole a copy aqui"></textarea>
+    <div class="row" style="margin-top:8px"><button class="pri" id="btLer">Organizar</button></div>
+  </div>
+</div>
+
+<!-- tudo acontece aqui -->
+<div class="app esc" id="tela">
+  <div class="lista-falas" id="itens"></div>
+  <div class="centro" id="falaGrande"></div>
+</div>
+<div class="rodape esc" id="rodape">
+  <button id="btPrev" class="esc" title="fala anterior (↑)">⏮</button>
+  <button id="btPlay" title="tocar / pausar (espaço)" style="width:46px">▶</button>
+  <button id="btNext" class="esc" title="próxima fala (↓)">⏭</button>
+  <b id="pNome" style="min-width:110px"></b>
+  <div class="barra" id="pBarra" title="clique para pular"><i id="pFill" style="width:0"></i></div>
+  <span class="desc" id="pTempo" style="font-variant-numeric:tabular-nums">0:00 / 0:00</span>
+  <span class="seg esc" id="vel"><button data-v="1">1x</button><button data-v="2">2x</button><button data-v="4">4x</button></span>
+  <label class="desc esc" style="display:flex;gap:5px;align-items:center;cursor:pointer" title="ao acabar, toca a fala seguinte"><input type="checkbox" id="chkSeq" checked> seguir</label>
+  <span class="row" id="motorBox" style="gap:6px;margin-left:auto"><span class="desc">Gerar na conta:</span><span class="contas" id="contas"></span>
+    <span class="desc" style="margin-left:4px">Modelo:</span><select id="modelo" title="modelo de voz desta conta"></select></span>
+  <span class="desc" id="motivo"></span>
+  <button class="mini esc" id="btDescartarTudo">descartar mudanças</button>
+  <button class="pri esc" id="btPrincipal"></button>
+</div>
+
+<div class="gaveta esc" id="gaveta"></div>
+<div id="baixaTrecho" class="esc"><button id="btOuvirTrecho" title="ouvir só este trecho">▶</button><button id="btBaixarTrecho">⬇ Baixar este trecho</button><button id="btVarTrecho" title="regravar a frase inteira, uma versão por vez">↻ Regravar a frase</button></div>
+<div class="modal esc" id="modalVar" style="z-index:31"><div class="cx" style="width:min(600px,94vw)" role="dialog" aria-label="Versões da frase">
+  <div class="row"><b style="font-size:15px">Regravar a frase</b><span class="desc" id="varGasto" style="margin-left:auto"></span><button class="mini" id="varX" title="fechar (Esc)">✕</button></div>
+  <div class="desc" id="varTexto" style="margin:8px 0 4px;font-size:14px;color:var(--tx)"></div>
+  <div id="varPedido">
+    <label class="desc" for="varTom" style="display:block;margin:10px 0 4px">Jeito de falar (opcional · em inglês funciona melhor, separe por vírgula)</label>
+    <input type="text" id="varTom" maxlength="160" placeholder="ex.: whispering, breathless" style="width:100%">
+    <div class="chips" id="varChips"></div>
+    <div class="desc" id="varCusto" style="min-height:16px"></div>
+  </div>
+  <div id="varLista"></div>
+  <div class="aviso er esc" id="varErro"></div>
+  <div class="row" style="margin-top:10px"><button class="mini" id="varAtual">▶ como está agora</button><span class="grow"></span><button class="pri" id="varGravar">Gravar 1 versão</button></div>
+</div></div>
+<div id="menuFrase" class="esc"><button id="btRegFrase" title="regravar esta frase, uma versão por vez">↻ Regravar esta frase</button></div>
+<div class="modal esc" id="modal"><div class="cx" id="cxModal"></div></div>
+<div class="modal esc" id="modalVoz"><div class="cx cxv" id="cxVoz"></div></div>
+<div class="modal esc" id="modalNova" style="z-index:36"><div class="cx" id="cxNova"></div></div>
+<div class="modal esc" id="modalPool"><div class="cx" style="width:min(760px,94vw)">
+  <div class="row"><b style="font-size:15px">🎙 Vozes à disposição</b> <span class="desc" id="poolInfo"></span><button class="mini" id="poolX" style="margin-left:auto">✕ fechar</button></div>
+  <div id="pastasLib"></div>
+  <div class="desc">As sugestões só usam as vozes marcadas.</div>
+  <div class="chips" id="chips"></div>
+  <div class="row" style="margin-bottom:8px"><input type="text" id="busca" placeholder="Buscar voz…" style="flex:1"><button class="mini" id="marcarVis">marcar visíveis</button><button class="mini" id="desmarcarVis">desmarcar visíveis</button></div>
+  <div class="lista" id="lista"></div>
+  <input type="file" id="arqNova" accept="audio/*" class="esc">
+</div></div>
+<audio id="prev" preload="none"></audio>
+<div id="toast" class="esc"></div>
+<audio id="player" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const CORES = ['#2f6df6','#e8590c','#2b8a3e','#ae3ec9','#c92a2a','#1098ad','#f59f00','#5c7cfa','#d6336c','#495057'];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api = async (url, dados) => {      // erro SEMPRE vira mensagem (nunca botão que "não faz nada")
+  const r = await fetch(url, dados !== undefined ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(dados)} : {});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || ('erro ' + r.status)); return j;
+};
+const lerArquivo = f => new Promise((r, rej) => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]);
+  fr.onerror = () => rej(new Error(`Não consegui ler "${f.name}" (se está no Google Drive, espere ele baixar e tente de novo).`)); fr.readAsDataURL(f); });
+const guarda = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };      // localStorage sempre em try/catch, só conveniência
+const le = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const fmtT = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const tempo = s => s < 60 ? 'menos de 1 min' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min';
+const nf = n => Number(n || 0).toLocaleString('pt-BR');
+const dois = n => String(n).padStart(2, '0');
+
+let TOAST_T = null;
+function toast(txt, tipo = 'ok') {   // erro fica ≥12 s e não some com o mouse em cima
+  const el = $('toast'); el.textContent = txt; el.className = tipo === 'er' ? 'er' : '';
+  clearTimeout(TOAST_T);
+  const ms = tipo === 'er' ? 12000 : 4500;
+  const arma = () => { TOAST_T = setTimeout(() => el.classList.add('esc'), ms); };
+  el.onmouseenter = () => clearTimeout(TOAST_T); el.onmouseleave = arma; arma();
+}
+
+/* ---------- estado ----------
+   PJ = o que está na tela. Copy ainda não gerada: PJ.rascunho = true e PROJ = null.
+   ESTR = falas acrescentadas/tiradas/divididas ou texto de fala nova: vale pelo botão Gerar (o que já tem áudio não é pago).
+   EDITS/MARCAS/VNOVA = correções finas de um projeto gerado: valem pelo botão Regravar (só as frases mudadas). */
+let BIB = [], HG = [], POOL = null, FILTRO = 'todas', TEM_CHAVE = false, LIB = {pasta: '', escolheu: true, pastas: []}, TEM_FFMPEG = true;
+let PROJS = [], SUJO = false, ESTR = false, CUSTO = null, CUSTO_SEQ = 0, CUSTO_T = null, EXTRAS = [];
+let PROJ = null, PJ = null, SEL = null, EDITS = {}, MARCAS = {}, VNOVA = {}, PLANO = null, AL = {}, ALP = {}, EDITANDO = false, AVISO_C = null, EST_SEQ = 0, EST_T = null;
+let PAROU_EU = false;   // clicou em Parar nesta tela
+let VEL = 1,   /* 20/11/2026: 1x/2x/4x saiu da tela; não herda velocidade antiga escondida */ RODANDO = false, RUN_INI = 0, MODAL_OCULTO = false, PREP = {projeto:'', feitas:0, total:0};
+let PLANO_VELHO = false, ENVIADO = null, ACOMP_T = null, VOLTANDO = false, POOL_FILA = Promise.resolve();
+let PD_AUTO = false, PD_ELS_SUJO = false;
+
+const todas = () => BIB.concat(HG.map(v => ({...v, pasta:'HeyGen', quem:v.nome, desc:'Voz que já está no seu HeyGen'})));
+const voz = id => todas().find(v => v.id === id);
+const rotulo = v => v ? (v.quem && v.quem !== v.nome ? v.quem + ' — ' + v.nome : v.nome) : '';
+const noPool = id => !POOL || POOL.includes(id);
+const pessoas = () => PJ ? [...new Set([...PJ.falas.map(f => f.personagem), ...EXTRAS])] : [];
+const corP = p => CORES[Math.max(0, pessoas().indexOf(p)) % CORES.length];
+const vozDe = p => (VNOVA[p] || PJ.vozes[p] || {}).id || '';
+// voz escolhida para um personagem de projeto ANTIGO (sem saber a voz original) não é "mudança": só diz qual voz usar
+const vozTrocada = p => !!VNOVA[p] && !!(PJ && PJ.vozes[p]);
+const pendentes = () => Object.keys(EDITS).length > 0 || Object.values(MARCAS).some(s => s.size) || Object.keys(VNOVA).some(vozTrocada);
+const novaFala = (personagem, texto) => ({personagem, texto, arquivo: '', existe: false, duracao: 0, versoes: 0, v: 0, frases: frasesLocal(texto), _nova: true});
+const frasesLocal = t => (t || '').split('\n').flatMap(p => p.trim().split(/(?<=[.!?…])\s+/)).map(s => s.trim()).filter(Boolean);
+
+/* ---------- proteções (checklist de interação) ---------- */
+window.addEventListener('dragover', e => e.preventDefault());              // soltar fora da caixa não abre o arquivo
+window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return;
+  if (NOVA) return [...e.dataTransfer.files].forEach(x => NOVA && NOVA.pegar(x));   // janelinha da voz nova aberta: o áudio/foto vão para ela
+  if (!(e.target.closest && e.target.closest('#drop'))) abrirCopy(f); });
+window.addEventListener('beforeunload', e => { if (SUJO || ESTR || pendentes()) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('unhandledrejection', e => alert('Deu erro: ' + (e.reason && e.reason.message || e.reason)));
+
+/* ---------- início ---------- */
+let MOTOR = null;   // {contas, atual, modelos}
+async function carregarMotor(atualizar) {
+  try { MOTOR = await api('/api/motor' + (atualizar ? '?atualizar=1' : '')); } catch (e) { return; }
+  desenharMotor();
+}
+function desenharMotor() {
+  if (!MOTOR) return;
+  const a = MOTOR.atual, ocupado = !!RODANDO;
+  $('contas').innerHTML = MOTOR.contas.map(c => {
+    const cred = c.pendente ? 'pagamento pendente' : c.erro ? 'sem resposta' : c.creditos == null ? '—' : c.creditos === 0 ? 'sem crédito' : nf(c.creditos) + ' ' + (c.tipo === 'eleven' ? 'caract.' : 'créditos');
+    const tip = c.tipo === 'eleven' ? `ElevenLabs direto${c.plano ? ' (plano ' + c.plano + ')' : ''}: ${cred}` : `HeyGen: ${cred}`;
+    return `<button data-conta="${esc(c.id)}" class="${c.id === a.conta ? 'on' : ''} ${c.creditos === 0 ? 'zero' : ''}" ${ocupado ? 'disabled' : ''} title="${esc(tip + (c.erro ? ' · ' + c.erro : ''))}"><b>${esc(c.nome)}</b><small>${esc(cred)}</small></button>`;
+  }).join('');
+  const lista = MOTOR.modelos[a.tipo] || [];
+  $('modelo').innerHTML = lista.map(m => `<option value="${esc(m.id)}" ${m.id === a.modelo ? 'selected' : ''} title="${esc(m.desc || '')}">${esc(m.nome)}</option>`).join('');
+  $('modelo').disabled = ocupado;
+  $('contas').querySelectorAll('[data-conta]').forEach(b => b.onclick = () => escolherMotor({conta: b.dataset.conta}));
+  $('status').textContent = '● ' + ((MOTOR.contas.find(c => c.id === a.conta) || {}).nome || 'HeyGen');
+  if (PJ && typeof atualizarBotao === 'function') atualizarBotao();   // conta fora do ar/pendente trava o botão (27/11/2026)
+}
+async function escolherMotor(o) {
+  try { MOTOR.atual = await api('/api/motor', o); }
+  catch (e) { return toast(e.message, 'er'); }
+  desenharMotor(); pedirCusto(true);   // outra conta: as vozes podem precisar ser clonadas lá; o custo muda
+  if (typeof SEL === 'number' && !EDITANDO) desenharFala();   // aviso "este modelo não entende emoções"
+  const c = MOTOR.contas.find(x => x.id === MOTOR.atual.conta) || {};
+  if (c.tipo === 'eleven') toast(`Gerando no ${c.nome}. Na 1ª vez nesta conta, cada voz é clonada lá antes (~30 s). O que já está gerado continua como está: para refazer uma fala nesta conta, abra a fala e clique em ↻ Regravar inteira.`);
+  else if (o.conta === 'heygen' && !o.modelo) toast('Gerando no HeyGen, com o modelo próprio dele: desde 09/11 o HeyGen não usa mais o ElevenLabs para áudio. Para o som do ElevenLabs v4, escolha uma conta ElevenLabs.');
+}
+$('modelo').onchange = () => escolherMotor({conta: MOTOR.atual.conta, modelo: $('modelo').value});
+async function iniciar() {
+  // a lista de projetos e o último projeto não esperam pelas vozes: a tela aparece primeiro
+  const qq = new URLSearchParams(location.search), ultimo = qq.get('p') || le('gv_proj');
+  const projetos = carregarProjetos();
+  if (ultimo) mostrarAbrindo(ultimo);
+  const b = await api('/api/biblioteca'); BIB = b.vozes; POOL = b.pool; TEM_CHAVE = b.tem_chave; LIB = b.biblioteca; TEM_FFMPEG = b.ffmpeg;
+  $('status').textContent = !b.ffmpeg ? 'falta o ffmpeg' : b.tem_chave ? '● HeyGen' : 'HeyGen desconectado (Duck Manager › Conexões)';
+  $('status').title = b.tem_chave ? 'HeyGen conectado' : '';
+  $('status').className = 'pill esc ' + (b.tem_chave && b.ffmpeg ? 'ok' : 'er');   // escondida desde 20/11 (a conta aparece no rodapé)
+  if (!b.ffmpeg) toast('Falta o ffmpeg neste PC (é ele que junta e corta os áudios). Instale o Duck Chrome Downloader pelo Duck Manager, que traz o ffmpeg, e reabra o Gerador.', 'er');
+  if (LIB.pasta && !LIB.escolheu) $('modalPool').classList.remove('esc');   // 1ª vez neste PC: escolher as pastas da biblioteca
+  // as vozes que já estão no HeyGen demoram uns segundos: carregam em segundo plano, a tela não espera por elas
+  if (b.tem_chave) api('/api/heygen').then(h => { HG = h.vozes; desenharPool(); if (PJ) { desenharElenco(); if (!EDITANDO) desenharFala(); } }).catch(() => {});
+  carregarMotor();
+  desenharPool(); await projetos; if (!ABRINDO) desenharTudo(); acompanhar();   // recarregou no meio de uma tarefa: volta a mostrar o andamento
+  // volta ao último projeto aberto (ou ao pedido pela URL ?p=nome&f=7)
+  const q = new URLSearchParams(location.search), ult = q.get('p') || le('gv_proj');
+  const rasc = q.get('p') ? null : lerRascunho();   // copy não gerada que estava na tela: volta antes do último projeto
+  if (rasc) { ABRINDO = ''; abrirRascunho(rasc); }
+  else if (ult && PROJS.some(p => p.nome === ult)) await abrirProjeto(ult, {fala: q.get('f') ? +q.get('f') - 1 : null});
+  else { ABRINDO = ''; desenharTudo(); }
+}
+let ABRINDO = '';
+function mostrarAbrindo(nome) {   // resposta imediata ao clique: o nome aparece na hora, os dados chegam em seguida
+  ABRINDO = nome; $('titulo').value = nome; $('comeco').classList.add('esc'); $('tela').classList.remove('esc');
+  $('itens').innerHTML = '<div class="desc" style="padding:12px">Abrindo…</div>'; $('falaGrande').innerHTML = '';
+}
+function desenharTudo() {
+  const tem = !!PJ;
+  if (ABRINDO && !tem) return;
+  $('comeco').classList.toggle('esc', tem); $('tela').classList.toggle('esc', !tem); $('rodape').classList.toggle('esc', !tem);
+  $('ctrlPodcast').classList.toggle('esc', !tem); $('ctrlSaida').classList.toggle('esc', !tem || !PROJ);
+  if (!tem) { $('elenco').innerHTML = ''; return; }
+  desenharElenco(); desenharPodcastTopo(); desenharLista(); desenharFala(); atualizarPlayer(); atualizarBotao();
+  if (precisaGerar() && !CUSTO && !RODANDO) pedirCusto(true);   // 03/11: projeto salvo com fala sem áudio também mostra o custo
+}
+
+/* ======================= PROJETOS (☰) ======================= */
+async function carregarProjetos() { try { PROJS = (await api('/api/projetos')).projetos; } catch (e) { PROJS = []; } }
+$('btMenu').onclick = () => { const g = $('gaveta'); if (g.classList.contains('esc')) { desenharGaveta(); g.classList.remove('esc'); } else g.classList.add('esc'); };
+function desenharGaveta() {
+  const g = $('gaveta');
+  g.innerHTML = `<div class="row" style="margin-bottom:8px"><b>Projetos</b><button class="mini" id="gvX" style="margin-left:auto">✕</button></div>
+    <button class="pri" id="gvNovo" style="width:100%;margin-bottom:8px">+ Novo projeto</button>
+    ${PROJS.map((p, k) => `<button class="proj ${p.nome === PROJ ? 'on' : ''}" data-proj="${k}"><b>${esc(p.nome)}</b><span>${p.falas} fala${p.falas === 1 ? '' : 's'} · ${fmtT(p.duracao)} · ${esc(p.quando)}</span></button>`).join('') || '<div class="desc" style="padding:6px 8px">Nenhum projeto ainda.</div>'}
+    <button id="gvPool" style="width:100%;margin-top:12px">🎙 Vozes à disposição</button>`;
+  $('gvX').onclick = () => g.classList.add('esc');
+  $('gvNovo').onclick = () => { g.classList.add('esc'); novoProjeto(); };
+  $('gvPool').onclick = () => { g.classList.add('esc'); $('modalPool').classList.remove('esc'); desenharPool(); };
+  g.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => { g.classList.add('esc'); abrirProjeto(PROJS[+b.dataset.proj].nome); });
+}
+$('poolX').onclick = () => $('modalPool').classList.add('esc');
+const podeSair = msg => { const ok = !(SUJO || ESTR || pendentes()) || confirm(msg); if (ok && PJ && PJ.rascunho) apagarRascunho(); return ok; };
+/* 30/11/2026 (Murilo: "atualizei e sumiu os asiaticos que eu tava fazendo"): a copy ainda NÃO gerada (rascunho) só vivia
+   na memória da tela; recarregar apagava tudo, vozes escolhidas inclusive. Agora ela é guardada neste PC a cada 2 s e
+   volta sozinha ao abrir/recarregar. Sai quando vira projeto (Gerar começou) ou quando ele mesmo troca de copy/projeto. */
+const RASC_K = 'gv_rascunho';
+function salvarRascunho() {
+  try {
+    if (PJ && PJ.rascunho && !RODANDO && (PJ.falas || []).length)   // gerando: já virou projeto, não guarda de novo
+      localStorage.setItem(RASC_K, JSON.stringify({quando: Date.now(), titulo: $('titulo').value, sel: typeof SEL === 'number' ? SEL : 0,
+        falas: PJ.falas.map(f => ({personagem: f.personagem, texto: f.texto})), vozes: PJ.vozes || {}, podcast: PJ.podcast || {}}));
+  } catch (e) {}
+}
+function lerRascunho() { try { const r = JSON.parse(localStorage.getItem(RASC_K) || 'null'); return r && (r.falas || []).length ? r : null; } catch (e) { return null; } }
+function apagarRascunho() { try { localStorage.removeItem(RASC_K); } catch (e) {} }
+function abrirRascunho(r) {
+  limparEstado(); PROJ = null; SUJO = true; $('titulo').value = r.titulo || '';
+  PJ = {rascunho: true, titulo: r.titulo || '', falas: r.falas.map(f => novaFala(f.personagem, f.texto)), vozes: r.vozes || {}, podcast: r.podcast || {}};
+  SEL = Math.min(r.sel || 0, PJ.falas.length - 1);
+  desenharTudo(); pedirCusto(true);
+  toast(`Voltou a copy que você estava montando (${PJ.falas.length} fala${PJ.falas.length > 1 ? 's' : ''}, ainda não gerada${r.quando ? ', salva ' + new Date(r.quando).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : ''}).`);
+}
+setInterval(salvarRascunho, 2000);
+window.addEventListener('pagehide', salvarRascunho);
+function novoProjeto() {
+  if (!podeSair('Começar um projeto novo? O que ainda não foi gerado se perde.')) return;
+  limparEstado(); PROJ = null; PJ = null; SEL = null; $('titulo').value = ''; $('roteiro').value = '';
+  player.pause(); player.removeAttribute('src'); player.load(); CHAVE = null;
+  $('drop').querySelector('b').textContent = 'Solte a copy aqui, ou clique para escolher'; guarda('gv_proj', '');
+  desenharTudo();
+}
+function limparEstado() { EDITS = {}; MARCAS = {}; VNOVA = {}; PLANO = null; PLANO_VELHO = false; AL = {}; ALP = {}; AVISO_C = null; EST_SEQ++; clearTimeout(EST_T); ESTR = false; SUJO = false; CUSTO = null; CUSTO_SEQ++; EDITANDO = false; EXTRAS = []; PD_AUTO = false; }
+
+/* ======================= COPY → FALAS NA TELA ======================= */
+const drop = $('drop');
+drop.onclick = () => $('arqCopy').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) abrirCopy(e.dataTransfer.files[0]); };
+$('arqCopy').onchange = () => { const f = $('arqCopy').files[0]; $('arqCopy').value = ''; if (f) abrirCopy(f); };
+$('btColar').onclick = () => $('caixaColar').classList.toggle('esc');
+$('btLer').onclick = () => organizar($('roteiro').value);
+async function abrirCopy(f) {
+  if (!podeSair(`Trocar o que está na tela por "${f.name}"? O que ainda não foi gerado se perde.`)) return;
+  const {texto} = await api('/api/ler_arquivo', {nome: f.name, dados: await lerArquivo(f)});
+  $('titulo').value = f.name.replace(/\.[^.]+$/, ''); $('roteiro').value = texto;
+  await organizar(texto);
+}
+let COPIA_SEQ = 0;
+async function organizar(texto, op = {}) {
+  if (!texto.trim()) return toast('A copy está vazia.', 'er');
+  const seq = ++COPIA_SEQ;
+  const lidas = (await api('/api/ler', {texto})).falas;
+  if (seq !== COPIA_SEQ) return;   // duas seguidas: só a última vale (nunca título de uma com falas de outra)
+  if (!lidas.length) return toast('Não achei falas nesta copy.', 'er');
+  const ps = [...new Set(lidas.map(f => f.personagem))];
+  const sug = (await api('/api/sugerir', {personagens: ps, pool: POOL, fixos: {}})).sugestoes;
+  if (seq !== COPIA_SEQ) return;
+  const titulo = $('titulo').value;
+  limparEstado(); PROJ = null; SEL = 0; SUJO = !op.semSujar;
+  PJ = {rascunho: true, titulo, falas: lidas.map(f => novaFala(f.personagem, f.texto)), vozes: {}, podcast: {}};
+  ps.forEach(p => { const s = sug[p] || {}; if (s.id) PJ.vozes[p] = {id: s.id, nome: (voz(s.id) || {}).nome || p, motivo: s.motivo}; });
+  desenharTudo(); pedirCusto(true);
+}
+async function abrirProjeto(nome, op = {}) {   // op.fala = abrir nesta fala · op.recemGerado = acabou de gerar
+  if (op.recemGerado) apagarRascunho();
+  const troca = nome !== PROJ || op.recemGerado;
+  if (troca && !op.recemGerado && !podeSair('Abrir outro projeto? O que ainda não foi gerado/regravado se perde.')) return;
+  mostrarAbrindo(nome);
+  let pj;
+  try { pj = await api('/api/projeto?nome=' + encodeURIComponent(nome)); }
+  catch (e) { ABRINDO = ''; toast('Não consegui abrir "' + nome + '": ' + e.message, 'er'); $('titulo').value = PROJ || ''; desenharTudo(); return; }
+  ABRINDO = '';
+  const auto = PD_AUTO;
+  if (troca) { limparEstado(); SEL = null; }
+  PD_AUTO = op.recemGerado && auto;
+  PROJ = nome; PJ = pj; $('titulo').value = nome; EDITANDO = false; guarda('gv_proj', nome); detectarVozAntiga();
+  const primeira = Math.max(0, pj.falas.findIndex(f => f.existe));
+  api('/api/preparar', {projeto: nome}).catch(() => {}); PREP = {projeto: nome, feitas: 0, total: pj.falas.length}; vigiarPreparo();
+  if (op.fala != null && pj.falas[op.fala]) SEL = op.fala;
+  SEL = SEL !== null && SEL !== 'completo' && pj.falas[SEL] ? SEL : primeira;
+  desenharTudo(); await selecionar(SEL);
+  if (PD_AUTO) { PD_AUTO = false; await pdLigarAuto(); }
+}
+const chavefala = i => 'f:' + PROJ + '/' + PJ.falas[i].arquivo + '?' + PJ.falas[i].v;
+const urlfala = i => '/audio?id=' + encodeURIComponent('saida:' + PROJ + '/' + PJ.falas[i].arquivo) + '&v=' + PJ.falas[i].v;
+
+/* ---------- mudar a ESTRUTURA (acrescentar, tirar, dividir, juntar, trocar quem fala): vale pelo Gerar ---------- */
+function mudarEstrutura() {
+  if (!PJ.rascunho && !ESTR) {
+    // o que estava pendente de correção fina entra no texto (o Gerar refaz essas falas; o resto não é pago)
+    if (Object.values(MARCAS).some(s => s.size)) toast('As marcas de frase foram tiradas: mudar a ordem das falas renumera tudo.');
+    for (const [k, t] of Object.entries(EDITS)) { const f = PJ.falas[k]; if (f) { f.texto = t; f.frases = frasesLocal(t); f._mudou = true; } }
+    for (const [p, v] of Object.entries(VNOVA)) PJ.vozes[p] = v;
+    EDITS = {}; MARCAS = {}; VNOVA = {}; PLANO = null; EST_SEQ++; clearTimeout(EST_T);
+  }
+  ESTR = true; SUJO = true;
+}
+function ajustarReacoes(fn) {   // reações apontam para o número da fala: acompanham a mudança
+  const e = PJ.podcast; if (!e || !e.elementos || !e.elementos.length) return;
+  e.elementos = e.elementos.map(fn).filter(Boolean); PD_ELS_SUJO = true;
+}
+function inserirFala(i, f) { mudarEstrutura(); PJ.falas.splice(i, 0, f); ajustarReacoes(x => x.fala >= i ? {...x, fala: x.fala + 1} : x); SEL = i; }
+function tirarFala(i) {
+  if (PJ.falas.length === 1) return toast('É a única fala do projeto.', 'er');
+  if (PJ.falas[i].existe && !confirm(`Excluir o bloco ${dois(i + 1)} (${PJ.falas[i].personagem})? Ele já tem áudio gerado.`)) return;
+  mudarEstrutura(); PJ.falas.splice(i, 1); ajustarReacoes(x => x.fala === i ? null : x.fala > i ? {...x, fala: x.fala - 1} : x);
+  SEL = Math.min(i, PJ.falas.length - 1); depoisEstrutura();
+}
+function depoisEstrutura() { if (!player.paused) player.pause(); desenharTudo(); pedirCusto(true); carregarSel(); }
+function carregarSel() { if (typeof SEL === 'number' && PJ.falas[SEL]) selecionar(SEL); }
+function acrescentarFala() {
+  const i = typeof SEL === 'number' ? SEL + 1 : PJ.falas.length;
+  const ant = typeof SEL === 'number' ? PJ.falas[SEL] : PJ.falas[PJ.falas.length - 1];
+  const outra = pessoas().find(p => p !== (ant || {}).personagem) || (ant || {}).personagem || 'NARRADOR';
+  inserirFala(i, novaFala(outra, '')); EDITANDO = true; depoisEstrutura();
+}
+function trocarQuem(i, p) {
+  if (PJ.falas[i].personagem === p) return;
+  mudarEstrutura(); PJ.falas[i].personagem = p; PJ.falas[i]._mudou = true; depoisEstrutura();
+}
+function novaPessoa(aoCriar) {
+  const n = (prompt('Nome da pessoa:') || '').trim().toUpperCase(); if (!n) return false;
+  if (!pessoas().includes(n)) EXTRAS.push(n);
+  desenharElenco();
+  abrirVoz(n, aoCriar); return true;
+}
+async function renomear(de, para) {
+  para = para.trim().toUpperCase(); if (!para || para === de) return;
+  const ja = pessoas().includes(para);
+  if (ja && !confirm(`${de} e ${para} são a mesma pessoa? Todas as falas ficam como ${para}, com a voz de ${para}.`)) return;
+  mudarEstrutura();
+  PJ.falas.forEach(f => { if (f.personagem === de) f.personagem = para; });
+  EXTRAS = EXTRAS.map(x => x === de ? para : x);
+  if (!ja && PJ.vozes[de]) PJ.vozes[para] = PJ.vozes[de];
+  delete PJ.vozes[de];
+  ajustarReacoes(x => x.quem === de ? {...x, quem: para} : x);
+  fecharSeletor(); depoisEstrutura();
+}
+
+/* ======================= ELENCO (topo) ======================= */
+function desenharElenco() {
+  $('elenco').innerHTML = pessoas().map(p => { const id = vozDe(p);
+    return `<button class="pessoa ${id ? '' : 'falta'}" data-vp="${esc(p)}" title="clique para trocar a voz de ${esc(p)}"><span class="dot" style="background:${corP(p)}"></span>${miniFoto(voz(id), 20)}<span class="n">${esc(p)}</span><span class="v">${esc(rotuloVoz(id) || 'escolher voz')}</span></button>`; }).join('') +
+    `<button class="pessoa" id="btPessoa" title="acrescentar uma pessoa">+ pessoa</button>`;
+  document.querySelectorAll('[data-vp]').forEach(b => b.onclick = () => abrirVoz(b.dataset.vp));
+  $('btPessoa').onclick = () => novaPessoa();
+}
+function abrirVoz(p, aoCriar) {
+  const irmas = PJ.falas.map((x, k) => x.personagem === p ? dois(k + 1) : '').filter(Boolean);
+  const temAudio = PJ.falas.some(f => f.personagem === p && f.existe);
+  abrirSeletorVoz({pessoa: p, atual: vozDe(p), titulo: p,
+    sub: irmas.length ? `falas ${irmas.join(', ')}${temAudio && PJ.vozes[p] ? ': trocar a voz regrava todas inteiras' : ''}` : 'ainda sem falas',
+    aoEscolher: id => { setVoz(p, id); if (aoCriar) aoCriar(p); }});
+}
+
+/* ======================= VOZES ======================= */
+const prev = $('prev'); let PREV_ID = null;   // elemento de áudio SÓ das prévias: não atrapalha a fala que está tocando
+const rotuloVoz = id => {   // voz do HeyGen antes da lista chegar: o nome guardado no projeto (nunca "escolher voz" para quem já tem)
+  const v = voz(id); if (v) return rotulo(v);
+  if (!id || !PJ) return '';
+  const salva = [...Object.values(VNOVA), ...Object.values(PJ.vozes)].find(x => x.id === id);
+  return salva ? salva.nome : id.replace(/^(lib:|anexo:|hg:)/, '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+};
+function previaVoz(id) {
+  if (!id) return toast('Escolha uma voz primeiro.', 'er');
+  if (PREV_ID === id && !prev.paused) { prev.pause(); return; }
+  const v = voz(id), url = id.startsWith('hg:') ? (v && v.previa) : '/audio?id=' + encodeURIComponent(id);
+  if (!url) return toast('Esta voz não tem prévia de áudio disponível.', 'er');
+  if (!player.paused) player.pause();   // não toca duas coisas ao mesmo tempo
+  if (PREV_ID !== id) { prev.src = url; PREV_ID = id; }
+  prev.play().catch(e => toast('Não consegui tocar a prévia: ' + e.message, 'er'));
+}
+function marcarPrevias() {
+  document.querySelectorAll('[data-pv]').forEach(b => { const t = b.dataset.pv === PREV_ID && !prev.paused; b.textContent = t ? '⏸' : '▶'; b.title = t ? 'pausar' : 'ouvir esta voz'; });
+}
+['play', 'pause', 'ended', 'emptied'].forEach(ev => prev.addEventListener(ev, marcarPrevias));
+prev.addEventListener('error', () => { if (PREV_ID) { toast('Não consegui abrir a prévia desta voz.', 'er'); PREV_ID = null; marcarPrevias(); } });
+
+let SELVOZ = null, SELVOZ_ABRIU = null;
+function abrirSeletorVoz(o) {   // painel ao lado: a fala continua à vista
+  SELVOZ = {filtro: 'todas', fora: false, q: '', ...o}; SELVOZ_ABRIU = document.activeElement;
+  const cx = $('cxVoz'), grupos = gruposVoz();
+  cx.innerHTML = `<div class="row"><input type="text" id="vnome" value="${esc(o.titulo)}" title="renomear (o nome de outra pessoa junta as duas)" style="flex:1;font-weight:700;width:auto;min-width:0"><button class="mini" id="vx" title="fechar (Esc)">✕</button></div>
+    ${o.sub ? `<div class="desc" style="margin-top:4px">${esc(o.sub)}</div>` : ''}
+    <input type="text" id="vq" placeholder="Buscar: nome, 'mulher', 'grave', 'estúdio'…" style="margin-top:10px">
+    <div class="chips" id="vchips">${grupos.map(g => `<button class="chip" data-vf="${esc(g)}">${g === 'todas' ? 'Todas' : esc(g)}</button>`).join('')}</div>
+    <div class="vlist" id="vlist"></div>
+    <div class="row" style="margin-top:10px"><button class="mini esc" id="vfora"></button></div>
+    <div class="row" style="margin-top:8px"><button id="vnovaLib" title="vai para a biblioteca da equipe: os outros editores veem e escolhem se usam">+ Criar voz na biblioteca</button><button id="vnovaTemp" title="fica só neste PC">+ Avatar temporário</button></div>`;
+  $('vx').onclick = fecharSeletor;
+  $('vnome').onchange = e => renomear(SELVOZ.pessoa, e.target.value);
+  $('vq').oninput = e => { SELVOZ.q = e.target.value; listaVoz(); };
+  $('vfora').onclick = () => { SELVOZ.fora = true; listaVoz(); };
+  $('vnovaLib').onclick = () => novaVoz(id => escolherVoz(id), 'biblioteca');
+  $('vnovaTemp').onclick = () => novaVoz(id => escolherVoz(id), 'temporaria');
+  cx.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { SELVOZ.filtro = b.dataset.vf; listaVoz(); });
+  $('vlist').onclick = e => {
+    const pv = e.target.closest('[data-pv]'); if (pv) { previaVoz(pv.dataset.pv); return; }
+    const r = e.target.closest('[data-vid]'); if (r) escolherVoz(r.dataset.vid);
+  };
+  $('modalVoz').classList.remove('esc'); listaVoz(); setTimeout(() => $('vq') && $('vq').focus(), 30);
+}
+function listaVoz() {   // só a lista muda quando ele digita/filtra (o campo de busca nunca perde o foco)
+  const s = SELVOZ; if (!s) return;
+  let l = todas().filter(v => s.filtro === 'todas' || v.pasta === s.filtro);
+  const fora = l.filter(v => !noPool(v.id) && v.id !== s.atual).length;
+  if (!s.fora) l = l.filter(v => noPool(v.id) || v.id === s.atual || v.nova);   // vozes novas da equipe sempre aparecem (com selo)
+  const q = s.q.toLowerCase().trim();
+  if (q) l = l.filter(v => [rotulo(v), v.quem, v.desc, v.medido, v.pasta].join(' ').toLowerCase().includes(q));
+  l.sort((a, b) => (b.id === s.atual) - (a.id === s.atual));
+  $('vlist').innerHTML = l.map(v => { const d = [v.desc, v.medido].filter(Boolean).join(' · ');
+    return `<div class="vrow ${v.id === s.atual ? 'on' : ''}" data-vid="${esc(v.id)}"><button data-pv="${esc(v.id)}" title="ouvir esta voz">▶</button>
+      <div style="min-width:0;display:flex;gap:10px;align-items:center">${miniFoto(v, 34)}<div style="min-width:0"><b>${esc(rotulo(v))}</b>${seloNova(v)}<div class="d" title="${esc(d)}">${esc(d || '—')}</div></div></div><button class="mini">${v.id === s.atual ? 'em uso' : 'usar'}</button></div>`; }).join('')
+    || '<div class="desc" style="padding:14px">Nenhuma voz encontrada.</div>';
+  document.querySelectorAll('#vchips [data-vf]').forEach(b => b.classList.toggle('on', b.dataset.vf === s.filtro));
+  const bf = $('vfora'); bf.classList.toggle('esc', s.fora || !fora); bf.textContent = `mostrar também ${fora} fora das vozes à disposição`;
+  marcarPrevias();
+}
+function fecharSeletor() {
+  prev.pause(); $('modalVoz').classList.add('esc'); SELVOZ = null;
+  if (SELVOZ_ABRIU && SELVOZ_ABRIU.focus && document.contains(SELVOZ_ABRIU)) SELVOZ_ABRIU.focus();
+}
+async function escolherVoz(id) { const f = SELVOZ && SELVOZ.aoEscolher; fecharSeletor(); await aceitarVoz(id); if (f) f(id); }
+function setVoz(p, id) {
+  if (!id) return;
+  const nome = (voz(id) || {}).nome || p, comAudio = PJ.falas.filter(f => f.personagem === p && f.existe);
+  if (PJ.rascunho || ESTR || !comAudio.length) { PJ.vozes[p] = {id, nome}; delete VNOVA[p]; }   // vale pelo Gerar
+  else {
+    const igual = PJ.falas.filter(f => f.personagem === p && !f.manter_voz).every(f => (f.voz || (PJ.vozes[p] || {}).id) === id);   // todas já estão com esta voz
+    if (igual) delete VNOVA[p]; else VNOVA[p] = {id, nome};
+  }
+  if (!player.paused) player.pause();
+  desenharElenco(); desenharLista(); desenharFala(); pedirCusto(true); pedirEstimativa(true);
+}
+function detectarVozAntiga() {
+  // regravação interrompida (Parar/erro/PC desligou) no meio de uma troca de voz: as falas que sobraram continuam com a voz
+  // antiga e a tela precisa mostrar isso como pendente, senão o áudio fica com duas vozes sem ninguém perceber
+  const antigas = [];
+  for (const p of new Set(PJ.falas.map(f => f.personagem))) {
+    const alvo = PJ.vozes[p];
+    // fala que ele desfez para a voz antiga de propósito (manter_voz) não conta como "interrompida"
+    if (alvo && !VNOVA[p] && PJ.falas.some(f => f.personagem === p && f.voz && f.voz !== alvo.id && !f.manter_voz)) { VNOVA[p] = {id: alvo.id, nome: alvo.nome}; antigas.push(p); }
+  }
+  if (antigas.length) { AVISO_C = {tipo: 'warn', txt: `Algumas falas de ${antigas.join(', ')} ainda estão com a voz antiga (a regravação foi interrompida). Clique em Regravar para igualar.`}; pedirEstimativa(true); }
+}
+
+/* ---------- biblioteca da equipe: cada editor escolhe as pastas que quer ---------- */
+let LIB_FILA = Promise.resolve();
+const gruposVoz = () => ['todas', ...LIB.pastas.filter(p => p.ligada).map(p => p.nome),
+  ...(BIB.some(v => v.pasta === TEMPORARIAS) ? [TEMPORARIAS] : []), 'HeyGen'];
+const TEMPORARIAS = 'Temporárias (só neste PC)';
+const fotoUrl = id => '/foto?id=' + encodeURIComponent(id);
+const miniFoto = (v, t = 30) => v && v.foto ? `<img src="${fotoUrl(v.id)}" alt="" style="width:${t}px;height:${t}px;border-radius:50%;object-fit:cover;flex:none">` : '';
+const seloNova = v => v && v.nova ? ` <span class="chipst mud" title="${esc(v.por ? 'colocada por ' + v.por : 'voz nova da equipe')}: escolha para passar a usar">nova${v.por ? ' · ' + esc(v.por) : ''}</span>` : '';
+function htmlPastas() {
+  if (!LIB.pasta) return `<div class="aviso warn" style="margin:8px 0">Não achei a biblioteca da equipe neste PC (pasta <b>Vozes D1</b> no Google Drive da Duck).
+    Dá para usar as vozes do HeyGen e anexar as suas. <button class="mini" id="libPasta">escolher a pasta…</button></div>`;
+  return `<div style="margin:8px 0 10px">${!LIB.escolheu ? '<div class="aviso warn" style="margin-bottom:8px">Escolha quais pastas da biblioteca da equipe você quer usar (dá para mudar quando quiser).</div>' : ''}
+    <div class="desc" style="margin-bottom:6px">📚 Biblioteca: <span title="${esc(LIB.pasta)}">${esc(LIB.pasta.split('\\').slice(-2).join('\\'))}</span> · <button class="mini" id="libPasta">outra pasta…</button></div>
+    <div class="row">${LIB.pastas.map(p => `<label class="chip ${p.ligada ? 'on' : ''}" style="cursor:pointer;border:1px solid var(--bd)"><input type="checkbox" data-pasta="${esc(p.nome)}" ${p.ligada ? 'checked' : ''} style="margin-right:5px">${esc(p.nome)} <span class="desc">(${p.qtd}${p.novas ? `, ${p.novas} nova${p.novas > 1 ? 's' : ''}` : ''})</span></label>`).join('') || '<span class="desc">a pasta está vazia</span>'}</div></div>`;
+}
+function ligarPastas(el) {
+  el.querySelectorAll('[data-pasta]').forEach(c => c.onchange = async () => {
+    const pastas = [...el.querySelectorAll('[data-pasta]')].filter(x => x.checked).map(x => x.dataset.pasta);
+    // um de cada vez, na ordem (cliques rápidos em várias pastas não se atropelam)
+    LIB_FILA = LIB_FILA.then(() => api('/api/biblioteca_config', {pastas})).then(recarregarBiblioteca).catch(e => toast(e.message, 'er'));
+  });
+  const bp = el.querySelector('#libPasta');
+  if (bp) bp.onclick = async () => {
+    const p = prompt('Caminho da pasta "Vozes D1" (a biblioteca da equipe no Google Drive). Deixe vazio para procurar sozinho:', LIB.pasta || '');
+    if (p === null) return;
+    try { await api('/api/biblioteca_config', {pasta: p.trim().replace(/^"|"$/g, '')}); await recarregarBiblioteca(); toast(LIB.pasta ? 'Biblioteca: ' + LIB.pasta : 'Ainda não achei a biblioteca.', LIB.pasta ? 'ok' : 'er'); }
+    catch (e) { toast(e.message, 'er'); }
+  };
+}
+async function recarregarBiblioteca() {
+  const b = await api('/api/biblioteca'); BIB = b.vozes; LIB = b.biblioteca; POOL = b.pool;
+  desenharPool(); if (SELVOZ) listaVoz();
+  if (PJ) { desenharElenco(); if (!EDITANDO) desenharFala(); }
+}
+async function aceitarVoz(id) {   // escolheu uma voz que outro editor colocou: passa a fazer parte das dele
+  const v = voz(id); if (!v || !v.nova) return;
+  v.nova = false; await api('/api/aceitar', {id}).catch(() => {});
+}
+function desenharPool() {
+  $('pastasLib').innerHTML = htmlPastas(); ligarPastas($('pastasLib'));
+  const grupos = gruposVoz();
+  if (!grupos.includes(FILTRO)) FILTRO = 'todas';
+  $('chips').innerHTML = grupos.map(g => `<button class="chip ${g === FILTRO ? 'on' : ''}" data-f="${esc(g)}">${g === 'todas' ? 'Todas' : esc(g)}</button>`).join('');
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { FILTRO = b.dataset.f; desenharPool(); });
+  const q = $('busca').value.toLowerCase();
+  const vis = todas().filter(v => (FILTRO === 'todas' || v.pasta === FILTRO) && (!q || rotulo(v).toLowerCase().includes(q)));
+  $('lista').innerHTML = vis.map(v => `<label><input type="checkbox" data-v="${esc(v.id)}" ${noPool(v.id) && !v.nova ? 'checked' : ''}><span title="${esc(rotulo(v))}">${esc(rotulo(v))} <small>${esc(v.pasta)}</small>${seloNova(v)}</span></label>`).join('') || '<div class="desc" style="padding:8px">Nenhuma voz aqui.</div>';
+  document.querySelectorAll('[data-v]').forEach(c => c.onchange = () => marcar([c.dataset.v], c.checked));
+  const tot = todas().length, marc = POOL ? todas().filter(v => POOL.includes(v.id)).length : tot;
+  $('poolInfo').textContent = `${marc} de ${tot} marcadas`;
+  $('marcarVis').onclick = () => marcar(vis.map(v => v.id), true);
+  $('desmarcarVis').onclick = () => marcar(vis.map(v => v.id), false);
+}
+$('busca').oninput = desenharPool;
+async function marcar(ids, sim) {
+  // 1ª vez (tudo marcado): as vozes do HeyGen podem ainda não ter chegado; elas entram marcadas mesmo assim
+  if (!POOL && TEM_CHAVE && !HG.length) { toast('Espere um instante: ainda carregando as vozes do HeyGen.', 'er'); return desenharPool(); }
+  if (sim) for (const id of ids) await aceitarVoz(id);   // marcou uma voz nova da equipe = passa a usar
+  const p = new Set(POOL || todas().map(v => v.id)); ids.forEach(id => sim ? p.add(id) : p.delete(id)); POOL = [...p];
+  const enviar = [...POOL];
+  POOL_FILA = POOL_FILA.then(() => api('/api/pool', {pool: enviar})).catch(e => toast('Não consegui salvar a lista de vozes: ' + e.message, 'er'));   // um de cada vez, na ordem
+  desenharPool();
+}
+let NOVA = null;   // {tipo, aoCriar, audio: File, foto: File}
+function novaVoz(aoCriar, tipo = 'biblioteca') {   // janelinha: nome + áudio (obrigatório) + foto do avatar (opcional)
+  const lib = tipo === 'biblioteca' && LIB.pasta;
+  NOVA = {tipo: lib ? 'biblioteca' : 'temporaria', aoCriar, audio: null, foto: null};
+  $('cxNova').innerHTML = `<div class="row"><b style="font-size:15px">${lib ? 'Criar voz na biblioteca da equipe' : 'Avatar temporário'}</b><button class="mini" id="nvX" style="margin-left:auto">✕</button></div>
+    <div class="desc" style="margin:4px 0 12px">${lib ? 'Vai para a pasta da equipe no Google Drive: os outros editores veem como "nova" e escolhem se usam.' : (tipo === 'biblioteca' ? 'A biblioteca da equipe não está neste PC: a voz fica só aqui. ' : '') + 'Fica só neste PC. Os outros editores não veem.'}</div>
+    <label class="desc">Áudio ou vídeo da pessoa falando (10 s a 3 min, sem música; do vídeo só o som é usado)</label>
+    <div class="row" style="margin:4px 0 12px"><button id="nvAudio">Escolher áudio ou vídeo…</button><span class="desc" id="nvAudioNome">nenhum</span></div>
+    <label class="desc">Nome</label><input type="text" id="nvNome" style="width:100%;margin:4px 0 12px" placeholder="ex.: Mulher 40 anos calma">
+    <label class="desc">Foto do avatar (opcional)</label>
+    <div class="row" style="margin:4px 0 12px"><span id="nvPrev" style="width:56px;height:56px;border-radius:50%;background:var(--bg);border:1px dashed var(--bd);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:var(--mut)">?</span><button id="nvFoto">Escolher foto…</button><button class="mini esc" id="nvFotoX">tirar</button></div>
+    <label class="desc">Descrição (opcional; ajuda a achar depois)</label><input type="text" id="nvDesc" style="width:100%;margin:4px 0 14px" placeholder="ex.: mulher ~40 anos, americana, calma, estilo UGC">
+    <div class="desc" style="margin-bottom:10px">Dá para arrastar o áudio e a foto para esta janela.</div>
+    <div class="row"><span class="desc" id="nvMotivo"></span><button class="pri" id="nvSalvar" style="margin-left:auto">Salvar</button></div>`;
+  $('modalNova').classList.remove('esc');
+  const atualizar = () => {
+    $('nvAudioNome').textContent = NOVA.audio ? NOVA.audio.name : 'nenhum';
+    $('nvFotoX').classList.toggle('esc', !NOVA.foto);
+    $('nvPrev').innerHTML = NOVA.foto ? `<img src="${URL.createObjectURL(NOVA.foto)}" style="width:100%;height:100%;object-fit:cover">` : '?';
+    const falta = !NOVA.audio ? 'Falta o áudio.' : !$('nvNome').value.trim() ? 'Falta o nome.' : '';
+    $('nvSalvar').disabled = !!falta; $('nvMotivo').textContent = falta;
+  };
+  const escolher = (accept, campo) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => { const f = i.files[0]; if (f) pegarArquivo(f, campo); }; i.click(); };
+  const pegarArquivo = (f, campo) => {
+    const audio = /^(audio|video)\//.test(f.type) || /\.(mp3|wav|m4a|flac|ogg|opus|aac|wma|aiff?|amr|mp2|mpga|mp4|mov|m4v|mkv|webm|avi|wmv|mts|3gp)$/i.test(f.name), img = /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+    if ((campo || (audio ? 'audio' : img ? 'foto' : '')) === 'audio' && audio) {
+      if (f.size > 300 * 1024 * 1024) return toast('Arquivo grande demais (máximo 300 MB): corte um trecho de até 3 minutos de fala.', 'er'); NOVA.audio = f; if (!$('nvNome').value.trim()) $('nvNome').value = f.name.replace(/\.[^.]+$/, ''); }
+    else if ((campo || (img ? 'foto' : '')) === 'foto' && img) {
+      if (f.size > 10 * 1024 * 1024) return toast('A foto passa de 10 MB.', 'er');
+      NOVA.foto = f;
+    } else return toast('Use um áudio (.mp3, .wav, .m4a...), um vídeo (.mp4, .mov...) ou uma foto (.jpg, .png, .webp).', 'er');
+    atualizar();
+  };
+  NOVA.pegar = pegarArquivo;
+  $('nvAudio').onclick = () => escolher('audio/*,video/*,.mkv,.mts,.opus,.amr', 'audio');
+  $('nvFoto').onclick = () => escolher('.jpg,.jpeg,.png,.webp', 'foto');
+  $('nvFotoX').onclick = () => { NOVA.foto = null; atualizar(); };
+  $('nvNome').oninput = atualizar;
+  $('nvX').onclick = fecharNova;
+  $('nvSalvar').onclick = async () => {
+    const b = $('nvSalvar'); if (b.disabled) return; b.disabled = true; b.textContent = 'Salvando…';
+    try {
+      const ext = (NOVA.audio.name.match(/\.[^.]+$/) || ['.mp3'])[0];
+      const corpo = {nome: $('nvNome').value.trim() + ext, dados: await lerArquivo(NOVA.audio), descricao: $('nvDesc').value.trim(), pessoal: NOVA.tipo === 'temporaria'};
+      if (NOVA.foto) { corpo.foto = await lerArquivo(NOVA.foto); corpo.foto_ext = (NOVA.foto.name.match(/\.([^.]+)$/) || [, 'jpg'])[1]; }
+      const a = await api('/api/anexar', corpo);
+      const r = await api('/api/biblioteca'); BIB = r.vozes; LIB = r.biblioteca;
+      if (POOL && !POOL.includes(a.id)) { POOL.push(a.id); await api('/api/pool', {pool: POOL}); }
+      desenharPool();
+      const fim = NOVA.aoCriar; fecharNova();
+      toast(a.equipe ? `✓ "${a.nome}" entrou na biblioteca da equipe.` : `✓ "${a.nome}" salvo só neste PC (Temporárias).`);
+      if (fim) fim(a.id);
+    } catch (e) { toast(e.message, 'er'); b.disabled = false; b.textContent = 'Salvar'; }
+  };
+  atualizar(); setTimeout(() => $('nvAudio').focus(), 30);
+}
+function fecharNova() { $('modalNova').classList.add('esc'); NOVA = null; }
+/* ======================= PLAYER ÚNICO ======================= */
+const player = $('player'); let CHAVE = null;
+player.defaultPlaybackRate = VEL; player.playbackRate = VEL; player.preservesPitch = true;
+function carregar(chave, url) { if (CHAVE !== chave) { player.src = url; CHAVE = chave; player.defaultPlaybackRate = VEL; player.playbackRate = VEL; } }
+function marcarTocando() { $('btPlay').textContent = player.paused ? '▶' : '⏸'; }
+['play', 'pause', 'ended', 'emptied'].forEach(ev => player.addEventListener(ev, marcarTocando));
+player.addEventListener('play', () => { if (!prev.paused) prev.pause(); });   // a fala começou: a prévia de voz para
+player.addEventListener('error', () => { if (CHAVE) { toast('Não consegui abrir este áudio.', 'er'); CHAVE = null; marcarTocando(); } });
+
+async function selecionar(i) {
+  if (!player.paused) player.pause();
+  esconderBaixa();
+  SEL = i; EDITANDO = false;
+  if (i === 'completo') {
+    if (podcastNoAr()) pdNoPlayer();
+    else if (PJ.tem_completo) { const c = 'saida:' + PROJ + '/roteiro completo.mp3'; carregar('c:' + PROJ + (PJ.v_completo || ''), '/audio?id=' + encodeURIComponent(c) + '&v=' + (PJ.v_completo || 0)); }
+    else { player.removeAttribute('src'); player.load(); CHAVE = null; }
+  }
+  else if (PJ.falas[i] && PJ.falas[i].existe) { carregar(chavefala(i), urlfala(i)); garantirAlinhamento(i); }
+  else { player.removeAttribute('src'); player.load(); CHAVE = null; }   // fala sem áudio: não deixa tocar a fala anterior
+  desenharLista(); desenharFala(); atualizarPlayer();
+}
+function garantirAlinhamento(i) {
+  if (!PROJ || ESTR) return Promise.resolve();   // números das falas mudaram na tela: o servidor ainda não sabe
+  const f = PJ.falas[i], chave = f.arquivo + '|' + f.v;
+  if (AL[i] && AL[i].chave === chave) return Promise.resolve();
+  if (ALP[i]) return ALP[i];
+  // guarda os objetos DESTE projeto: a resposta que chegar depois de trocar de projeto não entra no karaokê do outro
+  const al0 = AL, alp0 = ALP;
+  alp0[i] = api('/api/alinhar', {projeto: PROJ, n: i}).then(al => { al0[i] = {...al, chave}; })
+    .catch(e => { al0[i] = {erro: e.message, chave}; })
+    .finally(() => { delete alp0[i]; if (AL === al0 && SEL === i && !EDITANDO && !TRECHO && document.activeElement !== $('emoBusca')) { desenharFala(); atualizarPlayer(); } });   // nunca redesenha com ele digitando nem selecionando
+  return alp0[i];
+}
+const alOk = i => { const al = AL[i], f = PJ && PJ.falas[i]; return al && !al.erro && f && al.chave === f.arquivo + '|' + f.v ? al : null; };
+function statusFala(i) {
+  const f = PJ.falas[i], r = [];
+  if (vozTrocada(f.personagem)) { const pl = PLANO && PLANO.falas[i]; if (!pl || pl.voz_nova) r.push('voz'); }   // só onde de fato vai regravar
+  if (EDITS[i] !== undefined || f._mudou) r.push('texto');
+  if (MARCAS[i] && MARCAS[i].size) r.push('marc');
+  return r;
+}
+function chipStatus(i) {
+  const s = statusFala(i), f = PJ.falas[i];
+  if (s.includes('voz')) return '<span class="chipst voz">voz nova</span>';
+  if (s.includes('texto')) return '<span class="chipst mud">mudou</span>';
+  if (s.includes('marc')) return `<span class="chipst red">${MARCAS[i].size} marcada${MARCAS[i].size > 1 ? 's' : ''}</span>`;
+  const n = (PJ.podcast && PJ.podcast.ligado && PJ.podcast.com_elementos) ? (PJ.podcast.elementos || []).filter(x => x.fala === i && x.ativo).length : 0;
+  return (n ? `<span class="chipst ok" title="reações depois desta fala">+${n}</span>` : '') ;
+}
+function desenharLista() {
+  const box = $('itens'); if (!box || !PJ) return;
+  const topo = box.scrollTop, total = PJ.falas.reduce((s, f) => s + (f.duracao || 0), 0);
+  box.innerHTML = (PROJ ? `<button class="it ${SEL === 'completo' ? 'on' : ''}" data-i="completo"><span class="bar" style="background:var(--ac2)"></span><span>▶</span><span class="nm">${podcastNoAr() ? '🎙 Conversa inteira' : 'Tudo'}</span><span class="dir2"><span class="t">${fmtT(total)}</span></span></button>` : '') +
+    PJ.falas.map((f, i) => `<button class="it ${SEL === i ? 'on' : ''}" data-i="${i}"><span class="bar" style="background:${corP(f.personagem)}"></span><span class="t">${dois(i + 1)}</span><span class="nm">${esc(f.personagem)}</span><span class="dir2">${chipStatus(i)}${f.existe ? `<span class="t">${fmtT(f.duracao)}</span>` : ''}<span class="lixo" data-lixo="${i}" role="button" title="excluir este bloco${f.existe ? '' : ' (ainda não foi gerado)'}">🗑</span></span></button>`).join('') +
+    `<button class="mini" id="btAddFala" style="width:100%;margin-top:8px;padding:7px">+ fala</button>`;
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = e => {
+    if (e.target.closest('[data-lixo]')) return tirarFala(+e.target.closest('[data-lixo]').dataset.lixo);   // lixinho: exclui o bloco
+    selecionar(b.dataset.i === 'completo' ? 'completo' : +b.dataset.i); });
+  $('btAddFala').onclick = acrescentarFala;
+  box.scrollTop = topo;
+}
+function desenharFala() {
+  const box = $('falaGrande'); if (!box || !PJ) return;
+  const eb = $('emoBusca'), emoAntes = eb ? {v: eb.value, foco: document.activeElement === eb, c: eb.selectionStart} : null;   // redesenhar não apaga a busca
+  const av = AVISO_C ? `<div class="aviso ${AVISO_C.tipo || ''}"><span>${esc(AVISO_C.txt)}</span><button class="mini x" id="avX">✕</button></div>` : '';
+  if (SEL === 'completo') {   // visão geral: todas as falas (e reações) de uma vez; clicar leva à fala
+    const e = PJ.podcast || {};
+    box.innerHTML = av + PJ.falas.map((f, i) => `<div class="visao" data-ir="${i}"><span class="row" style="align-self:start;flex-wrap:nowrap"><span class="dot" style="background:${corP(f.personagem)}"></span><b>${esc(f.personagem)}</b></span><div>${esc(f.texto)}
+      ${podcastNoAr() && e.com_elementos ? (e.elementos || []).filter(x => x.fala === i && x.ativo).map(x => ` <span class="chipst ${x.arquivo ? 'ok' : 'mud'}">${esc(x.quem)} · ${esc(nomeReacao(x.texto))}</span>`).join('') : ''}</div></div>`).join('');
+    box.querySelectorAll('[data-ir]').forEach(d => d.onclick = () => selecionar(+d.dataset.ir));
+    if ($('avX')) $('avX').onclick = () => { AVISO_C = null; desenharFala(); };
+    return;
+  }
+  if (SEL === null || !PJ.falas[SEL]) { box.innerHTML = ''; return; }
+  const i = SEL, f = PJ.falas[i], p = f.personagem, al = AL[i];
+  const editor = EDITANDO || !f.existe;   // fala sem áudio: o texto já é editável
+  const valor = EDITS[i] !== undefined ? EDITS[i] : f.texto;
+  box.innerHTML = av + `
+    <div class="fg-topo"><span class="desc">${dois(i + 1)}</span>
+      <select class="quem" id="selQuem" style="color:${corP(p)}" title="quem fala">${pessoas().map(x => `<option ${x === p ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__novo">+ outra pessoa…</option></select>
+      <button class="pessoa ${vozDe(p) ? '' : 'falta'}" id="btVozFala" title="trocar a voz"><span class="v">${esc(rotuloVoz(vozDe(p)) || 'escolher voz')}</span> ▾</button>
+      <button data-pv="${esc(vozDe(p))}" id="btOuvirVoz">▶</button>
+      <span class="grow"></span>
+      ${f.versoes ? `<button class="mini" id="btVoltar" title="volta para o áudio de antes da última regravação">↶ Desfazer</button>` : ''}
+      ${EDITS[i] !== undefined || (MARCAS[i] && MARCAS[i].size) ? `<button class="mini" id="btDescartar">descartar</button>` : ''}
+      ${f.existe && !ESTR && PROJ ? `<button class="mini" id="btInteira" title="regrava a fala inteira na conta e no modelo escolhidos lá embaixo (ex.: gerou no HeyGen e quer no ElevenLabs)">${MARCAS[i] && (f.frases || []).length && f.frases.every((_, k) => MARCAS[i].has(k)) ? '✓ Vai regravar inteira' : '↻ Regravar inteira'}</button>` : ''}
+      ${f.existe && EDITS[i] === undefined && !ESTR && PROJ ? `<button id="btBaixarFala" title="baixa o áudio desta fala. Para baixar só um pedaço, selecione o texto com o mouse">⬇ Baixar</button>` : ''}
+      ${f.existe ? `<button id="btEditar">${EDITANDO ? '✓ Pronto' : '✎ Editar'}</button>` : ''}
+      <button class="mini" id="btDividir" title="dividir a fala no cursor">✂ Dividir</button>
+      ${i ? `<button class="mini" id="btJuntar" title="juntar com a fala de cima">⤒ Juntar</button>` : ''}
+      <button class="mini" id="btTirar" title="tirar esta fala">✕</button></div>
+    ${al && al.erro && /karaokê desligado|precisa do Whisper/.test(al.erro) ? `<div class="aviso warn">🎧 Karaokê desligado neste PC (falta o Whisper): cada correção regrava a fala inteira. Para ligar, reabra o Gerador e responda "Sim" quando ele perguntar.</div>` : (al && al.erro ? `<div class="aviso er">Não consegui analisar o áudio (${esc(al.erro)}). Dá para ouvir e editar; a regravação refaz a fala inteira.</div>` : '')}
+    <div class="emo"><input type="text" id="emoBusca" maxlength="80" autocomplete="off" spellcheck="false" placeholder="🔎 Pesquisa emoção Eleven Labs" aria-label="Pesquisa emoção Eleven Labs"
+      title="Selecione no texto, com o mouse, o trecho que deve receber a emoção; depois escolha a emoção aqui. Para tirar, clique na etiqueta dela no texto.">
+      <div id="emoLista" class="esc" role="listbox"></div>${MOTOR && MOTOR.atual && MOTOR.atual.tags === false ? `<div class="desc" style="margin-top:4px;color:var(--warn)">⚠ O modelo escolhido não entende emoções: elas saem do texto na hora de gerar. Use Eleven v4 ou v3 (ou o HeyGen).</div>` : ''}</div>
+    ${editor ? `<textarea class="texto" id="edTexto" rows="2" placeholder="Escreva a fala aqui">${esc(valor)}</textarea>`
+      : `<div class="texto" id="karaoke">${htmlFrases(i)}</div>
+         <div class="desc">Clique = ouvir daqui · <span class="tecla">M</span> ou Shift+clique = marcar para regravar · para baixar só um pedaço, selecione o texto com o mouse</div>`}
+    ${htmlReacoes(i)}`;
+  if ($('avX')) $('avX').onclick = () => { AVISO_C = null; desenharFala(); };
+  $('selQuem').onchange = e => {
+    if (e.target.value === '__novo') { if (!novaPessoa(n => trocarQuem(i, n))) e.target.value = p; else e.target.value = p; return; }
+    trocarQuem(i, e.target.value);
+  };
+  $('btVozFala').onclick = () => abrirVoz(p);
+  $('btOuvirVoz').onclick = () => previaVoz(vozDe(p));
+  if ($('btEditar')) $('btEditar').onclick = () => { EDITANDO = !EDITANDO; if (EDITANDO && !player.paused) player.pause(); desenharFala(); if (!EDITANDO) pedirEstimativa(true); };
+  if ($('btBaixarFala')) $('btBaixarFala').onclick = async ev => { const b = ev.currentTarget; b.disabled = true;
+    // 09/11/2026: nome único por versão ("001 - X v3.mp3"): v = quantas versões anteriores a fala tem + 1 (o Desfazer volta o número)
+    const v = (((PJ.versoes || {})[f.arquivo]) || []).length + 1, nomeV = f.arquivo.replace(/(\.[^.]+)$/, ` v${v}$1`);
+    try { baixarUrl('/audio?id=' + encodeURIComponent('saida:' + PROJ + '/' + f.arquivo) + '&baixar=1&nome=' + encodeURIComponent(nomeV), nomeV); toast('⬇ ' + nomeV + ' foi para a pasta Downloads.'); } finally { b.disabled = false; } };
+  if ($('btVoltar')) $('btVoltar').onclick = () => voltarAnterior(i);
+  if ($('btInteira')) $('btInteira').onclick = () => regravarInteira(i);
+  if ($('btDescartar')) $('btDescartar').onclick = () => { EMO_ALVO = null; delete EDITS[i]; delete MARCAS[i]; EDITANDO = false; pedirEstimativa(true); desenharLista(); desenharFala(); };
+  $('btTirar').onclick = () => tirarFala(i);
+  if ($('btJuntar')) $('btJuntar').onclick = () => {
+    if (PJ.falas[i - 1].personagem !== p && !confirm(`Juntar com a fala de cima? O texto passa a ser de ${PJ.falas[i - 1].personagem}.`)) return;
+    mudarEstrutura(); const a = PJ.falas[i - 1]; a.texto = (a.texto + '\n' + PJ.falas[i].texto).trim(); a.frases = frasesLocal(a.texto); a._mudou = true;
+    PJ.falas.splice(i, 1); ajustarReacoes(x => x.fala >= i ? {...x, fala: x.fala - 1} : x); SEL = i - 1; depoisEstrutura();
+  };
+  $('btDividir').onclick = () => {
+    if (!editor) { EDITANDO = true; desenharFala(); return toast('Clique no texto onde quer dividir e aperte ✂ Dividir de novo.'); }
+    const t = $('edTexto'), pos = t.selectionStart;
+    if (!pos || pos >= t.value.length) return toast('Clique no texto, no ponto onde quer dividir, e aperte ✂ Dividir.', 'er');
+    const a = t.value.slice(0, pos).trim(), b = t.value.slice(pos).trim();
+    mudarEstrutura(); f.texto = a; f.frases = frasesLocal(a); f._mudou = true;
+    PJ.falas.splice(i + 1, 0, novaFala(p, b)); ajustarReacoes(x => x.fala > i ? {...x, fala: x.fala + 1} : x); depoisEstrutura();
+  };
+  const ed = $('edTexto');
+  if (ed) { crescer(ed); if (document.activeElement === document.body || EDITANDO) ed.focus();
+    ed.oninput = () => { crescer(ed);
+      if (PJ.rascunho || ESTR || !f.existe) { if (f.texto !== ed.value) { mudarEstrutura(); f.texto = ed.value; f.frases = frasesLocal(ed.value); if (f.existe) f._mudou = true; pedirCusto(); desenharListaLeve(); } }
+      else { if (ed.value.trim() === f.texto.trim()) delete EDITS[i]; else EDITS[i] = ed.value; pedirEstimativa(); desenharListaLeve(); }
+    }; }
+  const k = $('karaoke');
+  if (k) { k.onmousedown = e => { if (e.shiftKey || e.ctrlKey) e.preventDefault(); };
+    k.onclick = e => { const sel = getSelection(); if (sel && !sel.isCollapsed) return;
+      const et = e.target.closest('.etq'); if (et) return tirarEmocao(i, [...k.querySelectorAll('.etq')].indexOf(et));
+      const s = e.target.closest('.fr'); if (s) { cliqueFrase(+s.dataset.k, +s.dataset.o, e.shiftKey || e.ctrlKey); const p = posDoSpan(s); if (p != null) EMO_ALVO = {i, ini: p}; } };
+    atualizarAgora(); }
+  ligarReacoes(i); marcarPrevias(); atualizarMenuFrase(); ligarEmocao(i, emoAntes);
+}
+const desenharListaLeve = () => desenharLista();
+function crescer(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+window.addEventListener('resize', () => { if ($('edTexto')) crescer($('edTexto')); });
+function htmlFrases(i) {
+  const f = PJ.falas[i], pl = EDITS[i] !== undefined && PLANO && PLANO.falas[i] ? PLANO.falas[i] : null, m = MARCAS[i] || new Set();
+  if (EDITS[i] !== undefined && !pl) return '<span class="desc">calculando o que mudou…</span>';
+  const frases = pl ? pl.frases : f.frases, mapa = pl ? pl.mapa : f.frases.map((_, k) => k);
+  return frases.map((t, k) => { const o = mapa[k], c = []; if (o < 0) c.push('mud'); else if (m.has(o)) c.push('marc');
+    return `<span class="fr ${c.join(' ')}" data-k="${k}" data-o="${o}">${esc(t).replace(/\[([^\[\]\n]{1,80})\]/g, '<span class="etq" title="emoção (não é falada) · clique para tirar">[$1]</span>')}</span>`; }).join(' ');
+}
+function cliqueFrase(k, o, marcar) {
+  if (o < 0) return toast('Esta frase mudou: ainda não tem áudio. Ela entra quando você clicar em Regravar.');
+  if (marcar) return alternarMarca(o);
+  const al = alOk(SEL);
+  if (!al || !al.frases[o]) return toast(ESTR ? 'Aplique as mudanças para voltar o clique nas frases. O ▶ continua tocando.' : AL[SEL] && AL[SEL].erro ? 'Não consegui analisar esta fala: use o ▶ para ouvir.' : 'Ainda analisando o áudio desta fala… dá para ouvir pelo ▶ enquanto isso.');
+  player.currentTime = al.frases[o].ini; player.play().catch(e => toast('Não consegui tocar: ' + e.message, 'er'));
+}
+function alternarMarca(o) {
+  if (SEL === 'completo' || o < 0) return;
+  if (ESTR) return toast('Aplique as mudanças primeiro (botão amarelo) para marcar frases.', 'er');
+  const s = MARCAS[SEL] || (MARCAS[SEL] = new Set());
+  if (s.has(o)) s.delete(o); else s.add(o);
+  if (!s.size) delete MARCAS[SEL];
+  pedirEstimativa(); desenharFala(); desenharLista();
+}
+function frasePlaying() {   // índice (na fala ORIGINAL) da frase que está tocando agora
+  if (typeof SEL !== 'number') return -1; const al = alOk(SEL); if (!al) return -1;
+  const t = player.currentTime;
+  for (let k = 0; k < al.frases.length; k++) if (t >= al.frases[k].a - 0.001 && t < al.frases[k].b) return k;
+  return t >= al.dur ? al.frases.length - 1 : -1;
+}
+function atualizarAgora() {
+  const o = frasePlaying();
+  document.querySelectorAll('#karaoke .fr').forEach(s => {
+    const t = +s.dataset.o === o && o >= 0; if (s.classList.contains('agora') !== t) s.classList.toggle('agora', t);
+  });
+  atualizarMenuFrase();
+}
+// 09/11/2026: menuzinho "↻ Regravar esta frase" em cima da frase verde (a que está tocando / foi clicada)
+function atualizarMenuFrase() {
+  const m = $('menuFrase'); if (!m) return;
+  const s = document.querySelector('#karaoke .fr.agora');
+  const pode = s && typeof SEL === 'number' && PJ && PJ.falas[SEL] && PJ.falas[SEL].existe && EDITS[SEL] === undefined && !EDITANDO && !ESTR
+    && $('baixaTrecho').classList.contains('esc') && $('modalVar').classList.contains('esc');
+  if (!pode) { if (!m.classList.contains('esc')) m.classList.add('esc'); return; }
+  const r = s.getBoundingClientRect(), c = $('falaGrande').getBoundingClientRect();
+  if (r.bottom < c.top || r.top > c.bottom) { m.classList.add('esc'); return; }   // frase fora da área visível (rolou)
+  m.classList.remove('esc');
+  const x = Math.round(Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left))) + 'px', y = Math.round(r.top > 70 ? r.top - m.offsetHeight - 6 : r.bottom + 6) + 'px';
+  if (m.style.left !== x) m.style.left = x; if (m.style.top !== y) m.style.top = y;
+}
+window.addEventListener('resize', atualizarMenuFrase);
+document.addEventListener('scroll', atualizarMenuFrase, true);
+function atualizarPlayer() {
+  const d = isFinite(player.duration) && player.duration > 0 ? player.duration : (typeof SEL === 'number' && PJ && PJ.falas[SEL] ? PJ.falas[SEL].duracao : 0);
+  $('pFill').style.width = d ? Math.min(100, player.currentTime / d * 100) + '%' : '0';
+  $('pTempo').textContent = fmtT(player.currentTime) + ' / ' + fmtT(d);
+  const pod = /^pod:(com|sem)/.exec(CHAVE || '');
+  $('pNome').textContent = SEL === null || !PJ ? '' : SEL === 'completo' ? (pod ? `🎙 Conversa · ${pod[1]} reações` : 'Tudo') : (PJ.falas[SEL] ? dois(SEL + 1) + ' · ' + PJ.falas[SEL].personagem : '');
+  document.querySelectorAll('#vel button').forEach(b => b.classList.toggle('on', +b.dataset.v === VEL));
+}
+function loop() { atualizarPlayer(); atualizarAgora(); if (!player.paused) requestAnimationFrame(loop); }
+player.addEventListener('play', () => requestAnimationFrame(loop));
+['timeupdate', 'seeked', 'loadedmetadata', 'durationchange'].forEach(ev => player.addEventListener(ev, () => { atualizarPlayer(); atualizarAgora(); }));
+player.addEventListener('ended', () => {
+  if (!EDITANDO && $('chkSeq').checked && typeof SEL === 'number' && PJ && SEL + 1 < PJ.falas.length) {   // editando: não troca de fala debaixo dele
+    let n = SEL + 1; while (n < PJ.falas.length && !PJ.falas[n].existe) n++;
+    if (n < PJ.falas.length) selecionar(n).then(() => player.play().catch(() => {}));
+  }
+});
+function setVel(v) { VEL = v; guarda('gv_vel', String(v)); player.defaultPlaybackRate = v; player.playbackRate = v; atualizarPlayer(); }
+document.querySelectorAll('#vel button').forEach(b => b.onclick = () => setVel(+b.dataset.v));
+$('btPlay').onclick = () => { if (CHAVE === null) return toast(typeof SEL === 'number' && PJ && PJ.falas[SEL] && !PJ.falas[SEL].existe ? 'Esta fala ainda não tem áudio: clique em Gerar.' : 'Nada para tocar ainda.'); if (player.paused) player.play().catch(e => toast('Não consegui tocar: ' + e.message, 'er')); else player.pause(); };
+$('pBarra').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); if (isFinite(player.duration)) player.currentTime = (e.clientX - r.left) / r.width * player.duration; };
+$('btPrev').onclick = () => vizinha(-1); $('btNext').onclick = () => vizinha(1);
+function vizinha(d) {
+  if (!PJ) return; const atual = typeof SEL === 'number' ? SEL : (d > 0 ? -1 : PJ.falas.length);
+  const n = atual + d; if (n >= 0 && n < PJ.falas.length) selecionar(n);
+}
+window.addEventListener('keydown', e => {   // atalhos nunca roubam o que ele digita
+  if (NOVA) { if (e.key === 'Escape') fecharNova(); return; }
+  if (SELVOZ) { if (e.key === 'Escape') fecharSeletor(); return; }   // painel de voz aberto: Esc fecha; os outros atalhos ficam parados
+  if (e.key === 'Escape' && !$('gaveta').classList.contains('esc')) return $('gaveta').classList.add('esc');
+  if (!$('modal').classList.contains('esc') || !$('modalPool').classList.contains('esc') || !$('modalVar').classList.contains('esc')) return;   // janelinha aberta: nada mexe na tela de trás
+  if (!PJ || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === ' ') { e.preventDefault(); $('btPlay').click(); }
+  else if (e.key.toLowerCase() === 'm') { const o = frasePlaying(); if (o < 0) toast('Toque a fala e aperte M quando a frase ruim estiver tocando.'); else alternarMarca(o); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); vizinha(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); vizinha(-1); }
+  else if (e.key === 'Escape' && !player.paused) player.pause();
+});
+
+/* ---------- Pesquisa emoção Eleven Labs (21/11/2026, pedido do Murilo) ----------
+   Ele seleciona no texto o trecho e escolhe a emoção: ela entra como [tag] logo antes do trecho e vale até a próxima.
+   Lista = a do ElevenLabs (blog "Eleven v4 Audio Tags list", out/2026) + algumas que ElevenLabs e HeyGen entendem.
+   Qualquer outra em inglês também vale (o ElevenLabs aceita escrita livre). */
+const EMOCOES = [
+  ['Emoção', [['excited','empolgada, animada'],['happy','feliz'],['playful','brincalhona'],['amazed','impressionada, maravilhada'],['powerful','poderosa, forte'],['proud','orgulhosa'],['optimistic','otimista'],['startled','assustada de repente, sobressalto'],['hopeful','esperançosa'],['triumphant','triunfante, vitoriosa'],['mischievous','travessa, maliciosa'],['smug','convencida, presunçosa'],['curious','curiosa'],['intrigued','intrigada'],['thoughtful','pensativa'],['calm','calma'],['peaceful','tranquila, em paz'],['content','satisfeita, contente'],['trusting','confiante'],['confident','segura de si'],['warm','calorosa, acolhedora'],['sincere','sincera'],['serious','séria'],['sarcastic','sarcástica, irônica'],['mad','brava'],['angry','com raiva'],['aggressive','agressiva'],['bitter','amarga, ressentida'],['critical','crítica'],['repelled','com nojo, repelida'],['disgusted','enojada'],['frustrated','frustrada'],['anxious','ansiosa'],['nervous','nervosa'],['stressed','estressada'],['scared','com medo'],['threatened','ameaçada'],['vulnerable','vulnerável'],['confused','confusa'],['puzzled','intrigada, sem entender'],['frazzled','esgotada, atrapalhada'],['jittery','agitada, tremendo'],['busy','apressada, ocupada'],['tired','cansada'],['bored','entediada'],['distant','distante'],['despair','desesperada'],['let down','decepcionada'],['sad','triste'],['surprised','surpresa'],['disbelief','incrédula, sem acreditar']]],
+  ['Jeito de falar', [['whispers','sussurrando'],['shouts','gritando'],['softly','suave, baixinho'],['quietly','em voz baixa'],['hushed','abafado, em segredo'],['barely audible','quase sem som'],['low','grave, baixo'],['booming','voz potente, trovejante'],['threatening','ameaçador'],['low, gravelly voice','voz grave e rouca'],['as if sharing a secret','como quem conta um segredo'],['like a sports commentator','como narrador esportivo'],['like a news anchor','como apresentador de jornal'],['like reading a bedtime story','como história para dormir'],['hushed and reverent, like a nature documentary narrator','narrador de documentário']]],
+  ['Ritmo', [['slowly','devagar'],['rushed','apressado'],['snappy','rápido e seco'],['speedy','acelerado'],['drawn out','arrastado, prolongado'],['pause','pausa'],['long pause','pausa longa'],['slow and suspenseful','lento e com suspense'],['starting calm, then losing patience','começa calmo e perde a paciência'],['barely containing excitement','mal contendo a empolgação']]],
+  ['Reação', [['laughs','ri, risada'],['chuckles','risadinha'],['giggles','risinho'],['sighs','suspiro'],['gasps','susto, puxa o ar'],['clears throat','limpa a garganta, pigarro'],['crying','chorando'],['starts crying','começa a chorar'],['sniffles','fungando'],['gulp','engole em seco'],['out of breath','sem fôlego, ofegante'],['hmm','hmm, pensando']]],
+  ['Sotaque e personagem', [['British accent','sotaque britânico'],['American accent','sotaque americano'],['Australian accent','sotaque australiano'],['Irish accent','sotaque irlandês'],['French accent','sotaque francês'],['pirate voice','voz de pirata']]],
+  ['Efeito sonoro', [['clapping','palmas'],['footsteps','passos'],['door creaking','porta rangendo'],['thunder rumbling','trovão'],['dog barking','cachorro latindo'],['owl hooting','coruja'],['twig snapping','galho quebrando'],['zipper opening','zíper abrindo']]],
+];
+let EMO_ALVO = null;   // {i, ini}: onde a próxima emoção entra (última seleção ou frase clicada nesta fala)
+const semAcento = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function textoAtual(i) { const ed = $('edTexto'); return ed && SEL === i ? ed.value : (EDITS[i] !== undefined ? EDITS[i] : PJ.falas[i].texto); }
+function posDoSpan(span, no, off) {   // posição no texto da fala do começo do span (ou de um ponto dentro dele)
+  const k = $('karaoke'); if (!k || typeof SEL !== 'number') return null;
+  const base = textoAtual(SEL); let cur = 0, achou = null;
+  for (const s of k.querySelectorAll('.fr')) { const p = base.indexOf(s.textContent, cur); if (p < 0) continue; if (s === span) { achou = p; break; } cur = p + s.textContent.length; }
+  if (achou == null) return null;
+  if (no) { const r = document.createRange(); r.setStart(span, 0); r.setEnd(no, off); achou += r.toString().length; }
+  return achou;
+}
+document.addEventListener('selectionchange', () => {   // guarda onde ele selecionou (clicar na busca desfaz a seleção na tela)
+  const sel = getSelection(), k = $('karaoke');
+  if (!k || !sel || sel.isCollapsed || !sel.rangeCount || typeof SEL !== 'number') return;
+  const r = sel.getRangeAt(0); if (!k.contains(r.startContainer)) return;
+  const n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement, s = n.closest('.fr');
+  const p = s ? posDoSpan(s, r.startContainer, r.startOffset) : null; if (p != null) EMO_ALVO = {i: SEL, ini: p};
+});
+function ligarEmocao(i, antes) {
+  const b = $('emoBusca'), l = $('emoLista'); if (!b) return;
+  const ed = $('edTexto');
+  if (ed) { const g = () => { EMO_ALVO = {i, ini: ed.selectionStart}; }; ed.addEventListener('select', g); ed.addEventListener('keyup', g); ed.addEventListener('mouseup', g); ed.addEventListener('blur', g); }
+  let foco = 0;
+  const desenhar = () => {
+    const q = b.value.trim(), n0 = semAcento(q), n = n0.length > 4 ? n0.slice(0, -1) : n0;   // "empolgado" acha "empolgada"
+    let html = '', itens = [];
+    for (const [cat, lista] of EMOCOES) {
+      const v = lista.filter(([t, pt]) => !n || semAcento(t + ' ' + pt).includes(n));
+      if (!v.length) continue;
+      html += `<div class="emoCat">${cat}</div>` + v.map(([t, pt]) => { itens.push(t); return `<button class="emoIt" data-tag="${esc(t)}" role="option"><span>${esc(pt)}</span><small>[${esc(t)}]</small></button>`; }).join('');
+    }
+    const livre = q.replace(/[\[\]]/g, '').trim();
+    if (livre && !itens.length)   // nada na lista: vale escrever a própria (o ElevenLabs aceita qualquer descrição em inglês)
+      html += `<div class="emoCat">Escrever a sua</div><button class="emoIt" data-tag="${esc(livre)}" role="option"><span>Usar “${esc(livre)}” como está escrito</span><small>em inglês funciona melhor</small></button>`;
+    l.innerHTML = html || '<div class="desc" style="padding:8px 10px">Nenhuma emoção com esse nome.</div>';
+    foco = 0; marcar();
+  };
+  const botoes = () => [...l.querySelectorAll('.emoIt')];
+  const marcar = () => botoes().forEach((x, k) => x.classList.toggle('on', k === foco));
+  const abrir = () => { l.classList.remove('esc'); desenhar(); };
+  const fechar = () => l.classList.add('esc');
+  b.onfocus = abrir; b.oninput = abrir;
+  b.onblur = () => setTimeout(fechar, 150);
+  b.onkeydown = e => {
+    const bs = botoes();
+    if (e.key === 'ArrowDown') { e.preventDefault(); foco = Math.min(bs.length - 1, foco + 1); marcar(); bs[foco] && bs[foco].scrollIntoView({block: 'nearest'}); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); foco = Math.max(0, foco - 1); marcar(); bs[foco] && bs[foco].scrollIntoView({block: 'nearest'}); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (bs[foco]) aplicarEmocao(bs[foco].dataset.tag); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(); b.blur(); }
+  };
+  l.onmousedown = e => e.preventDefault();   // clicar na lista não tira o foco da busca
+  l.onclick = e => { const x = e.target.closest('.emoIt'); if (x) aplicarEmocao(x.dataset.tag); };
+  if (antes) { b.value = antes.v; if (antes.foco) { b.focus(); try { b.setSelectionRange(antes.c, antes.c); } catch (e) {} } }
+}
+function mudarTextoFala(i, novo) {
+  const f = PJ.falas[i], ed = $('edTexto');
+  if (ed && SEL === i) { ed.value = novo; ed.oninput(); return; }
+  if (PJ.rascunho || ESTR || !f.existe) { mudarEstrutura(); f.texto = novo; f.frases = frasesLocal(novo); if (f.existe) f._mudou = true; pedirCusto(); }
+  else { if (novo.trim() === f.texto.trim()) delete EDITS[i]; else EDITS[i] = novo; pedirEstimativa(); }
+  desenharLista(); desenharFala();
+}
+const sem_tags_js = s => s.replace(/\[[^\[\]\n]{1,80}\]/g, ' ').trim();
+function aplicarEmocao(tag) {
+  const i = SEL; if (typeof i !== 'number' || !PJ.falas[i]) return;
+  const a = EMO_ALVO && EMO_ALVO.i === i ? EMO_ALVO : null;
+  if (!a) return toast('Primeiro selecione com o mouse, no texto, o trecho que deve receber a emoção. Depois escolha a emoção.', 'er');
+  const base = textoAtual(i);
+  tag = String(tag).replace(/[\[\]]/g, '').trim().slice(0, 80); if (!tag) return;
+  let p = Math.max(0, Math.min(base.length, a.ini));
+  const abre = base.lastIndexOf('[', p - 1), fecha = base.lastIndexOf(']', p - 1);
+  if (abre > fecha && base.indexOf(']', abre) >= p) p = abre;   // caiu dentro de uma etiqueta: vai para antes dela
+  while (p > 0 && /[\p{L}\p{N}'’]/u.test(base[p - 1])) p--;   // começo da palavra (travessão/pontuação contam como fim): nunca corta uma palavra
+  const ant = base.slice(0, p), dep = base.slice(p).replace(/^\s+/, '');
+  if (!sem_tags_js(dep)) return toast('A emoção tem que vir ANTES de alguma fala: selecione o começo do trecho que deve sair com ela.', 'er');
+  const ins = (/\]$/.test(ant) ? ' ' : '') + '[' + tag + '] ';   // "happens—[laughs] he": não mexe no resto do texto
+  mudarTextoFala(i, ant + ins + dep);
+  EMO_ALVO = {i, ini: p + ins.length};
+  const b = $('emoBusca'); if (b) { b.value = ''; b.blur(); }
+  const ini = dep.split(/\s+/).slice(0, 5).join(' ');
+  toast(`[${tag}] entrou antes de “${ini}${dep.split(/\s+/).length > 5 ? '…' : ''}”. Vale até a próxima emoção. O áudio muda quando você aplicar (botão amarelo).`);
+}
+function tirarEmocao(i, n) {
+  const base = textoAtual(i), ms = [...base.matchAll(/\[[^\[\]\n]{1,80}\]/g)], m = ms[n]; if (!m) return;
+  let s = m.index, e = s + m[0].length;
+  if (base[e] === ' ') e++; else if (s > 0 && base[s - 1] === ' ') s--;   // tira a etiqueta e UM espaço: o texto volta a ser o de antes
+  const novo = base.slice(0, s) + base.slice(e);
+  EMO_ALVO = null;   // as posições mudaram: a próxima emoção pede uma seleção nova
+  if (novo !== base) { mudarTextoFala(i, novo); toast('Emoção tirada. O áudio muda quando você aplicar (botão amarelo).'); }
+}
+
+/* ---------- baixar só o trecho selecionado ---------- */
+let TRECHO = null;
+function esconderBaixa() { $('baixaTrecho').classList.add('esc'); TRECHO = null; atualizarMenuFrase(); }
+function lerSelecao() {
+  const sel = getSelection(), k = $('karaoke');
+  if (!k || !sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const i = SEL, f = PJ.falas[i]; if (!f || !f.existe || EDITS[i] !== undefined) return null;
+  // arrastar além do fim do texto ou clique triplo: a seleção passa da fala. Vale só a parte que está dentro dela
+  const r0 = sel.getRangeAt(0); if (!r0.intersectsNode(k)) return null;
+  const r = document.createRange(); r.selectNodeContents(k);
+  if (r0.compareBoundaryPoints(Range.START_TO_START, r) > 0) r.setStart(r0.startContainer, r0.startOffset);
+  if (r0.compareBoundaryPoints(Range.END_TO_END, r) < 0) r.setEnd(r0.endContainer, r0.endOffset);
+  const txt = r.toString().trim(); if (!txt) return null;
+  // posição dentro da fala: frase onde a seleção começa + deslocamento
+  const spanDe = n => (n.nodeType === 1 ? n : n.parentElement).closest('.fr');
+  const s = spanDe(r.startContainer); let ini = r.startContainer === k ? 0 : -1;
+  if (s) { const fr = s.textContent, base = f.texto.indexOf(fr); if (base >= 0) { const rr = document.createRange(); rr.setStart(s, 0); rr.setEnd(r.startContainer, r.startOffset); ini = base + rr.toString().length; } }   // conta pelo texto (a etiqueta [x] divide a frase em pedaços)
+  if (ini < 0) ini = f.texto.indexOf(txt);
+  if (ini < 0) return null;
+  // conta só os caracteres de verdade (a seleção pode atravessar frases: o espaço entre elas vira quebra de linha no texto)
+  let fim = ini, c = 0; const alvo = txt.replace(/\s+/g, '').length;
+  while (fim < f.texto.length && c < alvo) { if (!/\s/.test(f.texto[fim])) c++; fim++; }
+  return {n: i, ini, fim, rect: r.getBoundingClientRect()};
+}
+document.addEventListener('selectionchange', () => {
+  clearTimeout(lerSelecao.t);
+  lerSelecao.t = setTimeout(() => {
+    const t = PJ ? lerSelecao() : null, b = $('baixaTrecho');
+    if (!t) { if (!b.matches(':hover')) esconderBaixa(); return; }
+    const mudou = !TRECHO || TRECHO.n !== t.n || TRECHO.ini !== t.ini || TRECHO.fim !== t.fim;
+    TRECHO = t; b.classList.remove('esc'); if (mudou) custoVar();
+    posicionarBaixa();
+  }, 120);
+});
+function posicionarBaixa() {   // chamada de novo quando o custo entra no botão (a caixa fica mais larga): nunca sai da tela
+  const b = $('baixaTrecho'), t = TRECHO; if (!t || b.classList.contains('esc')) return;
+  $('menuFrase').classList.add('esc');   // seleção com o mouse manda: o menuzinho da frase verde sai da frente
+  b.style.left = Math.max(8, Math.min(innerWidth - b.offsetWidth - 8, t.rect.left)) + 'px';
+  b.style.top = (t.rect.top > 60 ? t.rect.top - 44 : t.rect.bottom + 6) + 'px';
+}
+function baixarUrl(url, nome) { const a = document.createElement('a'); a.href = url; a.download = nome; document.body.append(a); a.click(); a.remove(); }
+async function pegarTrecho() {
+  if (!TRECHO) return null;
+  if (!PROJ || ESTR) { toast('Aplique as mudanças primeiro (botão amarelo).', 'er'); return null; }
+  return api('/api/recortar', {projeto: PROJ, n: TRECHO.n, ini: TRECHO.ini, fim: TRECHO.fim});
+}
+$('btBaixarTrecho').onclick = async () => {
+  const b = $('btBaixarTrecho'); b.disabled = true; b.textContent = 'Cortando…';
+  try { const r = await pegarTrecho(); if (r) {
+    baixarUrl('/audio?id=' + encodeURIComponent(r.id) + '&baixar=1', r.nome);
+    toast(`⬇ ${r.nome} (${r.dur} s)${r.exato ? '' : ' · corte aproximado: sem o Whisper não sei o tempo exato das palavras'}`, r.exato ? 'ok' : 'er'); } }
+  catch (e) { toast(e.message, 'er'); }
+  finally { b.disabled = false; b.textContent = '⬇ Baixar este trecho'; }
+};
+/* ---------- Regravar a frase, uma versão por vez (09/11/2026, pedido do Murilo) ----------
+   Abre pelo menuzinho em cima da frase verde (a que está tocando/clicada) ou pela seleção com o mouse. Cada "Gravar" faz 1
+   versão; elas se juntam na lista e ele escolhe a definitiva com "Usar esta". */
+let VAR = null, VAR_SEQ = 0, VAR_T = null;   // VAR = {plano, projeto, alvo, aplicando, itens}
+const corpoAlvo = (a, extra = {}) => ({projeto: VAR ? VAR.projeto : PROJ, n: a.n, ...(a.o != null ? {o: a.o} : {ini: a.ini, fim: a.fim}), ...extra});
+function custoVar() { $('btVarTrecho').disabled = false; }   // a seleção só abre a janelinha; o custo aparece lá
+const TONS = ['whispering', 'excited', 'breathless', 'calm', 'sad', 'laughs', 'slowly', 'emphatic'];
+let TOM_SEQ = 0, TOM_T = null;
+$('btVarTrecho').onclick = () => { if (TRECHO) abrirVar({n: TRECHO.n, ini: TRECHO.ini, fim: TRECHO.fim}); };
+$('btRegFrase').onclick = () => { const s = document.querySelector('#karaoke .fr.agora'); if (s && typeof SEL === 'number') abrirVar({n: SEL, o: +s.dataset.o}); };
+async function abrirVar(alvo) {
+  if (!PROJ || ESTR) return toast('Aplique as mudanças primeiro (botão amarelo).', 'er');
+  if (RODANDO) return toast('Espere a gravação em andamento terminar.', 'er');
+  let p;
+  try { p = await api('/api/variacoes/plano', corpoAlvo(alvo)); } catch (e) { return toast(e.message, 'er'); }
+  if (!player.paused) player.pause();
+  VAR = {plano: p, projeto: PROJ, alvo, aplicando: false, itens: []};
+  getSelection().removeAllRanges(); esconderBaixa(); $('menuFrase').classList.add('esc');
+  $('varTexto').textContent = `"${p.texto}"`; $('varErro').classList.add('esc');
+  $('varLista').innerHTML = ''; $('varGasto').textContent = ''; $('varTom').value = '';
+  $('varChips').innerHTML = TONS.map(x => `<button class="chip" data-tom="${x}">${x}</button>`).join('');
+  $('varChips').querySelectorAll('[data-tom]').forEach(c => c.onclick = () => {
+    const atuais = $('varTom').value.split(',').map(s => s.trim()).filter(Boolean), k = atuais.indexOf(c.dataset.tom);
+    if (k >= 0) atuais.splice(k, 1); else atuais.push(c.dataset.tom);
+    $('varTom').value = atuais.join(', '); tomMudou(true);
+  });
+  $('modalVar').classList.remove('esc'); custoTom(p); setTimeout(() => $('varTom').focus(), 0);
+}
+let VAR_RODANDO = false;
+function custoTom(p) {   // custo NO botão (calculado pelo servidor, com as marcações) = a confirmação antes de gastar
+  const tons = $('varTom').value.split(',').map(s => s.trim()).filter(Boolean);
+  $('varChips').querySelectorAll('[data-tom]').forEach(c => c.classList.toggle('on', tons.includes(c.dataset.tom)));
+  $('varCusto').textContent = p.tags ? `vai como: ${p.tags}"${p.texto.slice(0, 40)}${p.texto.length > 40 ? '…' : ''}"` : '';
+  const outra = VAR && VAR.itens.length;
+  $('varGravar').textContent = VAR_RODANDO ? 'Gravando…' : `${outra ? 'Gravar outra versão' : 'Gravar 1 versão'} (~${p.chars.toLocaleString('pt-BR')} caracteres)`;
+  $('varGravar').disabled = VAR_RODANDO;
+}
+function tomMudou(ja) {   // custo recalculado pelo servidor (as marcações contam como caracteres); resposta velha é descartada
+  clearTimeout(TOM_T); const seq = ++TOM_SEQ; $('varGravar').disabled = true;
+  TOM_T = setTimeout(async () => {
+    if (!VAR) return;
+    try { const p = await api('/api/variacoes/plano', corpoAlvo(VAR.alvo, {tom: $('varTom').value}));
+      if (seq !== TOM_SEQ || !VAR) return; VAR.plano = p; custoTom(p); }
+    catch (e) { if (seq === TOM_SEQ) { $('varErro').textContent = e.message; $('varErro').classList.remove('esc'); } }
+  }, ja ? 0 : 350);
+}
+$('varTom').addEventListener('input', () => tomMudou(false));
+$('varTom').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('varGravar').disabled) $('varGravar').click(); });
+$('varGravar').onclick = async () => {
+  if (!VAR || VAR_RODANDO || VAR.aplicando) return; const b = $('varGravar'); b.disabled = true;
+  try { await api('/api/variacoes/gerar', corpoAlvo(VAR.alvo, {tom: $('varTom').value, continuar: VAR.itens.length > 0})); }
+  catch (e) { b.disabled = false; $('varErro').textContent = e.message; return $('varErro').classList.remove('esc'); }
+  $('varErro').classList.add('esc'); VAR_RODANDO = true; custoTom(VAR.plano);
+  desenharVar({rodando: true, itens: VAR.itens, gasto: VAR.gasto || 0});
+  acompanharVar();
+};
+async function acompanharVar() {
+  clearTimeout(VAR_T); if (!VAR) return;
+  let e; try { e = await api('/api/variacoes/estado', {}); } catch (x) { VAR_T = setTimeout(acompanharVar, 1500); return; }
+  if (!VAR) return;
+  desenharVar(e);
+  if (e.rodando) VAR_T = setTimeout(acompanharVar, 1000);
+}
+function desenharVar(e) {
+  const itens = e.itens || [];
+  if (VAR) { VAR.itens = itens; VAR.gasto = e.gasto || 0; if (VAR_RODANDO && !e.rodando) { VAR_RODANDO = false; custoTom(VAR.plano); } }
+  $('varGasto').textContent = e.gasto ? `gasto: ${e.gasto.toLocaleString('pt-BR')} caracteres` : '';
+  const linhas = itens.map(it => `<div class="vvar ${PREV_ID === 'var:' + it.arquivo && !prev.paused ? 'toca' : ''}" data-a="${esc(it.arquivo)}">
+      <button class="mini" data-play="${esc(it.id)}" data-a="${esc(it.arquivo)}" title="ouvir">${PREV_ID === 'var:' + it.arquivo && !prev.paused ? '⏸' : '▶'}</button>
+      <span>Versão ${it.k} <span class="desc">· ${String(it.dur).replace('.', ',')} s</span></span>
+      <button data-usar="${esc(it.arquivo)}" ${VAR && VAR.aplicando ? 'disabled' : ''}>${VAR && VAR.aplicando === it.arquivo ? 'Trocando…' : 'Usar esta'}</button></div>`);
+  if (e.rodando) linhas.push(`<div class="vvar vaga"><span></span><span>Gravando a versão ${itens.length + 1}…</span><span></span></div>`);
+  $('varLista').innerHTML = linhas.join('');
+  if (e.erro) { $('varErro').textContent = `Não gravou: ${e.erro}. As versões já gravadas continuam aqui; clique em Gravar para tentar de novo.`; $('varErro').classList.remove('esc'); }
+  $('varLista').querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
+    const id = 'var:' + b.dataset.a;
+    if (PREV_ID === id && !prev.paused) { prev.pause(); return desenharVarLeve(); }
+    if (!player.paused) player.pause();
+    prev.src = '/audio?id=' + encodeURIComponent(b.dataset.play); PREV_ID = id; prev.play().catch(x => toast('Não consegui tocar: ' + x.message, 'er'));
+  });
+  $('varLista').querySelectorAll('[data-usar]').forEach(b => b.onclick = () => usarVar(b.dataset.usar));
+}
+function desenharVarLeve() { if (VAR && !$('modalVar').classList.contains('esc')) api('/api/variacoes/estado', {}).then(desenharVar).catch(() => {}); }
+['play', 'pause', 'ended'].forEach(ev => prev.addEventListener(ev, desenharVarLeve));
+async function usarVar(arquivo) {
+  if (!VAR || VAR.aplicando) return;
+  VAR.aplicando = arquivo; prev.pause(); desenharVarLeve();
+  const p = VAR.plano;
+  try { const r = await api('/api/variacoes/usar', {projeto: VAR.projeto, n: p.n, o1: p.o1, o2: p.o2, arquivo});
+    fecharVar(); await recarregarProjeto(); pedirEstimativa(true);
+    AVISO_C = {tipo: r.aviso ? 'warn' : '', txt: `↻ ${p.o1 === p.o2 ? 'Frase ' + (p.o1 + 1) : 'Frases ' + (p.o1 + 1) + ' a ' + (p.o2 + 1)} trocada pela versão escolhida. ` + (r.aviso || 'O áudio completo e o XML foram atualizados. "↶ Desfazer" volta a de antes.')};
+    desenharTudo(); }
+  catch (e) { VAR.aplicando = false; desenharVarLeve(); $('varErro').textContent = e.message; $('varErro').classList.remove('esc'); }
+}
+function fecharVar() {
+  clearTimeout(VAR_T); prev.pause();
+  if (VAR && !VAR.aplicando) api('/api/variacoes/estado', {}).then(e => { if (e.rodando) toast('As versões continuam gravando em segundo plano.'); }).catch(() => {});
+  VAR = null; VAR_RODANDO = false; $('modalVar').classList.add('esc'); atualizarMenuFrase();
+}
+$('varX').onclick = fecharVar;
+let FIM_TRECHO = null;   // "como está agora": toca a(s) mesma(s) frase(s) inteira(s) no player e para no fim delas
+$('varAtual').onclick = () => {
+  if (!VAR) return; const p = VAR.plano, al = SEL === p.n ? alOk(p.n) : null;
+  if (!al || !al.frases[p.o2]) return toast('Ainda analisando o áudio desta fala… tente de novo em alguns segundos.', 'er');
+  prev.pause(); player.currentTime = al.frases[p.o1].ini; FIM_TRECHO = al.frases[p.o2].fim;
+  player.play().catch(e => toast('Não consegui tocar: ' + e.message, 'er'));
+};
+player.addEventListener('timeupdate', () => { if (FIM_TRECHO != null && player.currentTime >= FIM_TRECHO) { player.pause(); FIM_TRECHO = null; } });
+player.addEventListener('pause', () => { FIM_TRECHO = null; });
+document.addEventListener('keydown', e => {   // janelinha das versões aberta: Esc fecha (os atalhos da tela de trás param lá embaixo)
+  if (!$('modalVar').classList.contains('esc') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharVar(); }
+}, true);
+$('btOuvirTrecho').onclick = async () => {
+  try { const r = await pegarTrecho(); if (r) { if (!player.paused) player.pause(); prev.src = '/audio?id=' + encodeURIComponent(r.id) + '&v=' + Date.now(); PREV_ID = '__trecho'; prev.play().catch(() => {}); } }
+  catch (e) { toast(e.message, 'er'); }
+};
+
+/* ======================= O BOTÃO AMARELO: sempre um só, com o próximo passo ======================= */
+const mapaVozes = () => { const m = {}; pessoas().forEach(p => { const v = VNOVA[p] || PJ.vozes[p]; if (v && v.id) m[p] = {id: v.id, nome: v.nome || p}; }); return m; };
+const faltaVoz = () => [...new Set(PJ.falas.map(f => f.personagem))].filter(p => !vozDe(p));
+// 03/11/2026: projeto já salvo com fala ainda SEM áudio ("a gerar") também precisa do botão Gerar (antes sumia: na 8-128 o
+// projeto foi salvo antes de gerar e o Murilo ficou sem como gerar). O que já tem áudio é reaproveitado pelo /api/gerar.
+const precisaGerar = () => PJ && (PJ.rascunho || ESTR || (PJ.falas || []).some(f => !f.existe && (f.texto || '').trim()));
+function pedirCusto(imediato) {
+  clearTimeout(CUSTO_T); CUSTO_SEQ++;
+  if (!precisaGerar()) { CUSTO = null; atualizarBotao(); return; }
+  CUSTO = null; atualizarBotao();
+  const rodar = async () => {
+    const seq = ++CUSTO_SEQ;
+    try { const r = await api('/api/custo_gerar', {titulo: $('titulo').value, falas: PJ.falas.map(f => ({personagem: f.personagem, texto: f.texto})), mapa: mapaVozes()});
+      if (seq === CUSTO_SEQ) { CUSTO = r; atualizarBotao(); } }
+    catch (e) { if (seq === CUSTO_SEQ) $('motivo').textContent = 'Não consegui calcular o custo: ' + e.message; }
+  };
+  if (imediato) rodar(); else CUSTO_T = setTimeout(rodar, 350);
+}
+$('titulo').oninput = () => { if (precisaGerar()) pedirCusto(); };
+function pedirEstimativa(imediato) {
+  clearTimeout(EST_T); EST_SEQ++;
+  if (!pendentes() || !PROJ || ESTR) { PLANO = null; PLANO_VELHO = false; atualizarBotao(); return; }
+  PLANO_VELHO = true; atualizarBotao();   // até a resposta chegar, o custo mostrado é o de ANTES: o botão espera
+  const rodar = async () => {
+    const seq = ++EST_SEQ, proj = PROJ;
+    try {
+      const r = await api('/api/estimar', {projeto: PROJ, edits: EDITS, marcas: Object.fromEntries(Object.entries(MARCAS).map(([k, s]) => [k, [...s]])), vozes: VNOVA});
+      if (seq !== EST_SEQ || proj !== PROJ) return;   // resposta velha (ou de outro projeto)
+      PLANO = r; PLANO_VELHO = false; atualizarBotao(); desenharLista();   // os selos da lista dependem do plano
+      if (!EDITANDO && typeof SEL === 'number' && EDITS[SEL] !== undefined) desenharFala();
+    } catch (e) { if (seq === EST_SEQ) { toast('Não consegui calcular o custo: ' + e.message, 'er'); $('motivo').textContent = 'Não consegui calcular o custo.'; } }
+  };
+  if (imediato) rodar(); else EST_T = setTimeout(rodar, 350);
+}
+// 03/11/2026: o plano do HeyGen tem limite de vozes clonadas (70). Se as vozes NOVAS desta geração não cabem, avisa ANTES de gastar.
+function avisoVagas() {
+  const c = CUSTO; if (!c || !c.clones_novos || c.clones_vagas == null || c.clones_novos <= c.clones_vagas) return '';
+  const falta = c.clones_novos - c.clones_vagas;
+  return `⚠ Libere espaço no HeyGen: ${c.clones_novos} voz${c.clones_novos > 1 ? 'es' : ''} nova${c.clones_novos > 1 ? 's' : ''} para clonar e só ${c.clones_vagas === 1 ? 'cabe 1' : 'cabem ' + c.clones_vagas} (${c.clones_usados} de ${c.clones_limite} em uso). Apague ${falta} ou mais vozes que não usa em heygen.com › Voices.`;
+}
+function atualizarBotao() {
+  const b = $('btPrincipal'), m = $('motivo'), d = $('btDescartarTudo');
+  if (!PJ) return;
+  d.classList.toggle('esc', !(ESTR || (pendentes() && Object.keys(MARCAS).length + Object.keys(EDITS).length + Object.keys(VNOVA).length > 1)));
+  b.classList.remove('esc'); b.onclick = null; b.disabled = false; m.textContent = ''; m.style.color = ''; b.title = '';
+  // 27/11/2026: com o HeyGen escolhido e a conexão vencida, o botão deixava gerar e TODAS as falas saíam "sem voz"
+  const contaSel = MOTOR && MOTOR.contas.find(x => x.id === MOTOR.atual.conta);
+  const heygenFora = (!MOTOR || MOTOR.atual.tipo === 'heygen') && (!TEM_CHAVE || (contaSel && contaSel.erro));
+  const contaFora = contaSel && contaSel.tipo === 'eleven' && contaSel.pendente;
+  const bloqueio = !TEM_FFMPEG ? 'Falta o ffmpeg neste PC (instale o Duck Chrome Downloader pelo Duck Manager e reabra).'
+    : heygenFora ? 'O HeyGen está desconectado: reconecte no Duck Manager › Conexões › HeyGen, ou escolha ElevenLabs 1 ou 2 aqui embaixo.'
+    : contaFora ? `A ${contaSel.nome} está com pagamento pendente: pague a fatura no site do ElevenLabs ou escolha outra conta.` : '';
+  if (RODANDO) { b.textContent = 'Trabalhando…'; b.disabled = true; return; }
+  if (precisaGerar()) {
+    const sem = faltaVoz(), vazia = PJ.falas.findIndex(f => !f.texto.trim());
+    const falta = bloqueio || (sem.length ? 'Falta a voz de ' + sem.join(', ') : vazia >= 0 ? `A fala ${dois(vazia + 1)} está vazia` : !CUSTO ? 'Calculando o custo…' : '');
+    b.textContent = !CUSTO ? 'Gerar' : CUSTO.total ? `Gerar ${CUSTO.falas} fala${CUSTO.falas > 1 ? 's' : ''} (~${nf(CUSTO.total)} caracteres)` : 'Aplicar (sem gastar)';
+    b.disabled = !!falta; m.textContent = falta; b.title = falta; b.onclick = clicarGerar;
+    const av = avisoVagas(); if (!falta && av) { m.textContent = av; m.style.color = '#f2c94c'; b.title = av; }   // não trava: só avisa
+    return;
+  }
+  if (pendentes()) {
+    const n = PLANO ? Object.values(PLANO.falas).filter(x => x.modo !== 'nada').length : 0;
+    const semVoz = [...new Set([...Object.keys(EDITS), ...Object.keys(MARCAS).filter(k => MARCAS[k].size)].map(k => PJ.falas[k] && PJ.falas[k].personagem).filter(p => p && !PJ.vozes[p] && !VNOVA[p]))];
+    const falta = bloqueio || (semVoz.length ? 'Escolha a voz de ' + semVoz.join(', ') : !PLANO || PLANO_VELHO ? 'Calculando o custo…' : !n ? 'Essa mudança não altera o áudio (só espaços ou maiúsculas).' : '');
+    b.textContent = n ? `Regravar ${n} fala${n > 1 ? 's' : ''} (~${nf(PLANO.total)} caracteres)` : 'Regravar';
+    b.disabled = !!falta; m.textContent = falta; b.title = falta; b.onclick = clicarRegravar;
+    if (!falta) { const modos = Object.values(PLANO.falas).filter(x => x.modo !== 'nada').map(x => x.modo);
+      m.textContent = modos.every(x => x === 'inteira') ? (modos.length > 1 ? 'as falas são regravadas inteiras' : 'a fala é regravada inteira') : modos.some(x => x === 'inteira') ? 'algumas inteiras; nas outras, só o que mudou' : 'só as frases que mudaram'; }
+    return;
+  }
+  const e = PJ.podcast || {};
+  if (podcastNoAr() && e.com_elementos && (e.custo || 0) > 0) {
+    const n = (e.elementos || []).filter(x => x.ativo && !x.arquivo).length;
+    b.textContent = `Gerar ${n} reaç${n > 1 ? 'ões' : 'ão'} (~${nf(e.custo)})`; b.disabled = !!bloqueio; m.textContent = bloqueio; b.onclick = () => gerarReacoes(true);
+    return;
+  }
+  b.classList.add('esc');   // nada para fazer: nenhum amarelo na tela
+}
+$('btDescartarTudo').onclick = async () => {
+  if (!confirm('Descartar as mudanças que ainda não foram geradas?')) return;
+  const nome = PROJ, f = typeof SEL === 'number' ? SEL : null;
+  ESTR = false; SUJO = false; EDITS = {}; MARCAS = {}; VNOVA = {}; PLANO = null; CUSTO = null; EXTRAS = []; PD_ELS_SUJO = false;
+  if (nome) { AL = {}; ALP = {}; await abrirProjeto(nome, {recemGerado: true, fala: f}); } else novoProjeto();
+};
+async function clicarGerar() {
+  if (RODANDO || !CUSTO) return;
+  const tit = $('titulo').value.trim().replace(/[. ]+$/, '');
+  const outro = PJ.rascunho && tit && PROJS.some(p => p.nome.toLowerCase() === tit.toLowerCase());
+  const msg = CUSTO.total ? `Gerar ${CUSTO.falas} fala${CUSTO.falas > 1 ? 's' : ''} (~${nf(CUSTO.total)} caracteres)? Gasta crédito d${contaAgora()}.` : 'Aplicar as mudanças? Não gasta crédito: tudo já tem áudio.';
+  const av = avisoVagas();
+  if (!confirm((av ? av + '\n\nSe gerar assim, as falas dessas vozes vão dar erro (as outras são geradas). Gerar mesmo assim?\n\n' : '') + msg + (outro ?`\n\nJá existe um projeto "${tit}": o que for igual é reaproveitado e o que mudar é refeito (o áudio de antes fica guardado).` : ''))) return;
+  if (RODANDO) return;
+  if (PD_ELS_SUJO && PROJ) { await api('/api/podcast/salvar', {projeto: PROJ, elementos: PJ.podcast.elementos}).catch(() => {}); PD_ELS_SUJO = false; }
+  RODANDO = true; atualizarBotao();
+  try { await api('/api/gerar', {titulo: PROJ || $('titulo').value, falas: PJ.falas.map(f => ({personagem: f.personagem, texto: f.texto})), mapa: mapaVozes()}); apagarRascunho(); }   // virou projeto: o servidor guarda
+  catch (e) { RODANDO = false; atualizarBotao(); return alert(e.message); }
+  RUN_INI = Date.now(); MODAL_OCULTO = false; acompanhar();
+}
+function contaAgora() {   // "o HeyGen" / "a ElevenLabs 1" — para as confirmações de gasto
+  const c = MOTOR && MOTOR.contas.find(x => x.id === MOTOR.atual.conta);
+  return !c ? 'o HeyGen' : c.tipo === 'eleven' ? 'a ' + c.nome + ' (' + (MOTOR.atual.modelo || '') + ')' : 'o HeyGen';
+}
+/* 25/11/2026: "gerei com o heygen sem querer, quero ... gerar com o eleven labs, mas não me dá a opção quando troco".
+   Trocar de conta não regrava o que já está pronto (de propósito: ninguém paga de novo sem querer). Este botão marca a
+   fala INTEIRA para regravar na conta/modelo escolhidos agora; o botão amarelo mostra o custo e pede confirmação. */
+function regravarInteira(i) {
+  const f = PJ.falas[i]; if (!f || !f.existe) return;
+  if (ESTR) return toast('Aplique as mudanças primeiro (botão amarelo).', 'er');
+  const todas = (f.frases || []).map((_, k) => k), s = MARCAS[i];
+  if (s && todas.length && todas.every(k => s.has(k))) { delete MARCAS[i]; toast('Ok, a fala não vai mais ser regravada.'); }
+  else { MARCAS[i] = new Set(todas); toast(`A fala inteira vai ser regravada n${contaAgora()}. Confira o custo e clique no botão amarelo.`); }
+  pedirEstimativa(true); desenharLista(); desenharFala();
+}
+async function clicarRegravar() {
+  if (RODANDO || !PLANO || PLANO_VELHO) return;
+  const n = Object.values(PLANO.falas).filter(x => x.modo !== 'nada').length;
+  const inteiras = Object.values(PLANO.falas).filter(x => x.modo === 'inteira').length;
+  if (!confirm(`Regravar ${n} fala${n > 1 ? 's' : ''} (~${nf(PLANO.total)} caracteres)?${inteiras ? `\n${inteiras} ser${inteiras > 1 ? 'ão' : 'á'} regravada${inteiras > 1 ? 's' : ''} inteira${inteiras > 1 ? 's' : ''}.` : ''}\nGasta crédito d${contaAgora()}. A versão de agora fica guardada.`)) return;
+  const ids = new Set([...Object.keys(EDITS), ...Object.keys(MARCAS).filter(k => MARCAS[k].size)]);
+  const pedidos = [...ids].map(k => ({n: +k, texto: EDITS[k], refazer_velho: [...(MARCAS[k] || [])]}));
+  if (!player.paused) player.pause();
+  // o que foi mandado: no fim, só isto sai da lista de pendentes (o que ele mexer enquanto roda continua pendente)
+  ENVIADO = {projeto: PROJ, textos: Object.fromEntries(pedidos.map(p => [p.n, p.texto])), v: Object.fromEntries(PJ.falas.map((f, k) => [k, f.v])), vozes: JSON.parse(JSON.stringify(VNOVA))};
+  RODANDO = true; atualizarBotao();
+  try { await api('/api/regravar', {projeto: PROJ, pedidos, vozes: VNOVA}); }
+  catch (e) { RODANDO = false; ENVIADO = null; atualizarBotao(); return alert(e.message); }
+  RUN_INI = Date.now(); MODAL_OCULTO = false; acompanhar();
+}
+async function voltarAnterior(i) {
+  if (VOLTANDO) return;   // clique duplo voltaria DUAS versões
+  if (RODANDO) return toast('Espere terminar para desfazer.', 'er');
+  if (ESTR) return toast('Aplique ou descarte as mudanças antes de desfazer.', 'er');
+  VOLTANDO = true; const b = $('btVoltar'); if (b) { b.disabled = true; b.textContent = 'Voltando…'; }
+  try { const r = await api('/api/voltar', {projeto: PROJ, n: i}); delete EDITS[i]; delete MARCAS[i]; await recarregarProjeto(); pedirEstimativa(true);
+        AVISO_C = {tipo: r.aviso ? 'warn' : '', txt: `↶ Voltou ao áudio de antes (${r.quando || ''}). ` + (r.aviso || 'O áudio completo e o XML foram atualizados.')}; desenharTudo(); }
+  catch (e) { toast(e.message, 'er'); if ($('btVoltar')) desenharFala(); }
+  finally { VOLTANDO = false; }
+}
+async function recarregarProjeto() {
+  PJ = await api('/api/projeto?nome=' + encodeURIComponent(PROJ)); AL = {}; ALP = {}; detectarVozAntiga();
+  if (typeof SEL === 'number' && PJ.falas[SEL] && PJ.falas[SEL].existe) { CHAVE = null; carregar(chavefala(SEL), urlfala(SEL)); garantirAlinhamento(SEL); }
+  api('/api/preparar', {projeto: PROJ}).catch(() => {}); PREP = {projeto: PROJ, feitas: 0, total: PJ.falas.length}; vigiarPreparo();
+  carregarProjetos();
+}
+let PREP_T = null;
+function vigiarPreparo() {   // análise do áudio em segundo plano: o karaokê liga sozinho quando fica pronta
+  clearTimeout(PREP_T);
+  const volta = async () => {
+    try { const t = await api('/api/progresso'); PREP = t.preparando; } catch (e) { return; }
+    if (PJ && PROJ && PREP.projeto === PROJ && typeof SEL === 'number' && PJ.falas[SEL] && PJ.falas[SEL].existe && !AL[SEL] && !ALP[SEL]) garantirAlinhamento(SEL);
+    if (PREP.projeto === PROJ && PREP.feitas < PREP.total) PREP_T = setTimeout(volta, 2500);
+  };
+  PREP_T = setTimeout(volta, 1500);
+}
+
+/* ======================= PODCAST: chave no topo; ligar já prepara tudo sozinho ======================= */
+const podcastNoAr = () => !!(PJ && PJ.podcast && PJ.podcast.ligado && PJ.podcast.sem_v);
+const NOMES_REACAO = {'[chuckles]': '😄 Risadinha', '[laughs]': '😂 Risada', 'Mhm.': 'Mhm', 'Yeah.': 'Yeah', 'Right.': 'Right', 'Uh-huh.': 'Uh-huh', 'Oh wow.': 'Oh wow'};
+const nomeReacao = t => NOMES_REACAO[t] || t;
+let PD_OCUPADO = '', PD_MONTANDO = false, PD_DE_NOVO = false;
+const pdUrl = q => '/audio?id=' + encodeURIComponent('saida:' + PROJ + '/podcast/' + q + ' elementos.mp3') + '&v=' + (PJ.podcast[q + '_v'] || 0);
+function desenharPodcastTopo() {
+  if (!PJ) return;
+  const e = PJ.podcast || {}, on = PJ.rascunho || ESTR ? PD_AUTO || !!e.ligado : !!e.ligado;
+  $('pdLig').checked = on; $('pdLig').disabled = !!PD_OCUPADO || RODANDO;
+  $('pdNivel').classList.toggle('esc', !podcastNoAr());
+  const nivel = e.com_elementos ? (e.quantidade || 'medio') : 'sem';
+  document.querySelectorAll('#pdNivel [data-pq]').forEach(b => { b.classList.toggle('on', b.dataset.pq === nivel); b.disabled = !!PD_OCUPADO || RODANDO; });
+  $('pdEstado').textContent = PD_OCUPADO || (PD_MONTANDO ? 'atualizando o áudio…' : (on && !podcastNoAr() && (PJ.rascunho || ESTR) ? 'entra depois de gerar' : ''));
+}
+async function pdPost(acao, dados) {
+  const r = await api('/api/podcast/' + acao, {projeto: PROJ, ...dados});
+  PJ.podcast = r.podcast;
+  if (r.aviso) toast(r.aviso, 'er');
+  (r.avisos || []).forEach(a => toast(a, 'er'));
+  if (r.erro_montar) toast(r.erro_montar, 'er');
+  return r;
+}
+function pdRedesenhar() { desenharPodcastTopo(); desenharLista(); if (!EDITANDO) desenharFala(); atualizarBotao(); if (SEL === 'completo') pdNoPlayer(); atualizarPlayer(); }
+function pdMontar() {   // refaz o áudio em segundo plano: a tela continua livre
+  if (PD_MONTANDO) { PD_DE_NOVO = true; return; }
+  PD_MONTANDO = true; desenharPodcastTopo();
+  pdPost('montar', {}).catch(e => toast(e.message, 'er')).finally(() => { PD_MONTANDO = false;
+    if (PD_DE_NOVO) { PD_DE_NOVO = false; return pdMontar(); }
+    if (PJ) pdRedesenhar(); });
+}
+async function pdSalvar(dados) {   // instantâneo. O áudio só se refaz quando mexeu em reação já gerada
+  const foto = () => JSON.stringify(((PJ.podcast || {}).elementos || []).filter(x => x.arquivo && x.ativo).map(x => [x.id, x.quem, x.fala, x.texto]));
+  const antes = foto();
+  try { await pdPost('salvar', dados); } catch (e) { toast(e.message, 'er'); }
+  if (PJ) pdRedesenhar();
+  if (antes !== foto() || 'com_elementos' in dados) pdMontar();
+}
+$('pdLig').onchange = async e => {
+  const on = e.target.checked;
+  if (PJ.rascunho || ESTR) { PD_AUTO = on; desenharPodcastTopo(); if (on) toast('O podcast entra sozinho depois de gerar as falas.'); return; }
+  if (!on) { PD_OCUPADO = 'desligando…'; desenharPodcastTopo(); try { await pdPost('ligar', {ligado: false}); } catch (x) { toast(x.message, 'er'); } PD_OCUPADO = ''; CHAVE && CHAVE.startsWith('pod:') && (player.pause(), CHAVE = null); pdRedesenhar(); if (SEL === 'completo') selecionar('completo'); return; }
+  await pdLigarAuto();
+};
+async function pdLigarAuto() {   // uma chave só: monta a conversa, pede as reações e gera (centavos); ele só ajusta se quiser
+  PD_OCUPADO = 'montando a conversa…'; desenharPodcastTopo();
+  try {
+    await pdPost('ligar', {ligado: true});
+    if (!(PJ.podcast.elementos || []).length) { await pdNivelAuto(PJ.podcast.quantidade || 'medio'); return; }
+    await pdPost('salvar', {com_elementos: true}); await pdPost('montar', {});
+  } catch (x) { toast(x.message, 'er'); }
+  PD_OCUPADO = ''; pdRedesenhar(); if (SEL !== 'completo') await selecionar('completo');
+}
+async function pdNivelAuto(q) {
+  PD_OCUPADO = PJ.podcast.codex ? 'pedindo as reações ao Codex (até 1 min; não gasta voz)…' : 'montando as reações…'; desenharPodcastTopo();
+  try { await pdPost('salvar', {com_elementos: true}); await pdPost('sugerir', {quantidade: q}); }
+  catch (x) { toast(x.message, 'er'); }
+  PD_OCUPADO = ''; pdRedesenhar(); if (SEL !== 'completo') await selecionar('completo');
+  const c = PJ.podcast.custo || 0;
+  if (c > 0 && c <= 200 && TEM_CHAVE && !RODANDO) gerarReacoes(false);   // poucos caracteres: gera direto. Mais que isso, o botão amarelo pergunta
+  else if (!c) pdMontar();
+}
+document.querySelectorAll('#pdNivel [data-pq]').forEach(b => b.onclick = () => {
+  if (b.dataset.pq === 'sem') return pdSalvar({com_elementos: false});
+  pdNivelAuto(b.dataset.pq);
+});
+async function gerarReacoes(perguntar) {
+  if (RODANDO) return;
+  const e = PJ.podcast, n = (e.elementos || []).filter(x => x.ativo && !x.arquivo).length;
+  if (perguntar && !confirm(`Gerar ${n} reaç${n > 1 ? 'ões' : 'ão'} (~${nf(e.custo)} caracteres)? Gasta crédito d${contaAgora()}.`)) return;
+  RODANDO = true; atualizarBotao(); desenharPodcastTopo();
+  try { await api('/api/podcast/gerar', {projeto: PROJ}); }
+  catch (x) { RODANDO = false; atualizarBotao(); desenharPodcastTopo(); return alert(x.message); }
+  RUN_INI = Date.now(); MODAL_OCULTO = !perguntar; acompanhar();
+}
+function pdNoPlayer() {   // o player de baixo fica com a conversa: dá para pausar, pular, mudar a velocidade e ouvir de novo por lá
+  const e = PJ.podcast || {};
+  if (!podcastNoAr() || PD_MONTANDO || PD_OCUPADO) return;
+  const prontas = (e.elementos || []).some(x => x.ativo && x.arquivo), q = e.com_elementos && e.com_v && prontas ? 'com' : 'sem';
+  if (!e[q + '_v']) return;
+  const ch = 'pod:' + q + e[q + '_v'];
+  if (CHAVE === ch) return;
+  const m = /^pod:(com|sem)/.exec(CHAVE || ''), onde = m && m[1] === q ? player.currentTime : 0, tocava = !player.paused;   // áudio refeito: continua de onde estava
+  carregar(ch, pdUrl(q));
+  if (onde > 0) player.addEventListener('loadedmetadata', () => { player.currentTime = Math.min(onde, player.duration || onde); }, {once: true});
+  if (tocava) player.play().catch(() => {});
+  atualizarPlayer();
+}
+const PD_TIPOS = Object.entries(NOMES_REACAO);
+function htmlReacoes(i) {
+  if (!podcastNoAr() || !(PJ.podcast || {}).com_elementos) return '';
+  const e = PJ.podcast, ps = pessoas();
+  const linha = x => { const k = e.elementos.indexOf(x);
+    return `<div class="pdl"><select data-pe="${k}" data-c="quem" title="quem reage">${ps.map(p => `<option ${p === x.quem ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      <select data-pe="${k}" data-c="texto" title="o que fala">${PD_TIPOS.map(([v, r]) => `<option value="${esc(v)}" ${v === x.texto ? 'selected' : ''}>${r}</option>`).join('')}${NOMES_REACAO[x.texto] ? '' : `<option value="${esc(x.texto)}" selected>${esc(x.texto)}</option>`}<option value="__outro">✎ outro texto…</option></select>
+      <button class="mini" data-pouvir="${k}" ${x.arquivo ? '' : 'disabled'} title="${x.arquivo ? 'ouvir na conversa, um pouco antes' : 'ainda não gerada'}">▶</button>
+      <span class="desc">${x.arquivo ? '' : 'a gerar'}</span><button class="mini" data-prm="${k}" title="tirar">✕</button></div>`; };
+  return `<div class="reacoes"><div class="desc" style="margin-bottom:6px">Reações depois desta fala</div>${(e.elementos || []).filter(x => x.fala === i).map(linha).join('')}<button class="mini" id="pdAdd">+ reação</button></div>`;
+}
+function ligarReacoes(i) {
+  const els = () => (PJ.podcast.elementos || []).map(x => ({...x}));
+  if ($('pdAdd')) $('pdAdd').onclick = () => { const p = PJ.falas[i].personagem, outra = pessoas().find(x => x !== p) || p; pdSalvar({elementos: [...els(), {texto: 'Mhm.', quem: outra, fala: i, ativo: true}]}); };
+  document.querySelectorAll('[data-prm]').forEach(b => b.onclick = () => { const l = els(); l.splice(+b.dataset.prm, 1); pdSalvar({elementos: l}); });
+  document.querySelectorAll('[data-pe]').forEach(c => c.onchange = () => { const l = els(), x = l[+c.dataset.pe], k = c.dataset.c;
+    if (k === 'texto' && c.value === '__outro') { const v = (prompt('O que a pessoa fala? (curto, até 5 palavras)', '') || '').trim(); if (!v) return desenharFala(); x.texto = v; }
+    else x[k] = c.value; pdSalvar({elementos: l}); });
+  document.querySelectorAll('[data-pouvir]').forEach(b => b.onclick = () => { const x = PJ.podcast.elementos[+b.dataset.pouvir]; if (!x.arquivo) return;
+    const pos = (PJ.podcast.posicoes || {})[x.id];
+    if (pos === undefined || !PJ.podcast.com_v) { carregar('el:' + x.arquivo, '/audio?id=' + encodeURIComponent('saida:' + PROJ + '/' + x.arquivo)); player.currentTime = 0; }
+    else { carregar('pod:com' + PJ.podcast.com_v, pdUrl('com')); const pula = () => { player.currentTime = Math.max(0, pos - 2.5); };   // na conversa: 2,5 s antes dela
+      if (player.readyState >= 1) pula(); else player.addEventListener('loadedmetadata', pula, {once: true}); }
+    player.play().catch(z => toast(z.message, 'er')); });
+}
+$('btXml').onclick = () => {
+  const e = PJ.podcast || {}, com = e.com_elementos && e.com_xml;
+  const alvo = podcastNoAr() ? (com ? e.com_xml : e.sem_xml) : PJ.xml;
+  if (!alvo) return toast('Ainda não tem XML: gere as falas primeiro.', 'er');
+  // 20/11/2026: a pessoa escolhe a pasta; sai o XML + "Arquivos - <projeto>" (WAV) ao lado, independente do app
+  const bt = $('btXml'); bt.disabled = true; const txt = bt.textContent; bt.textContent = 'Salvando…';
+  api('/api/salvar_xml', {xml: alvo})
+    .then(r => { if (!r.cancelou) toast(`XML salvo em ${r.xml}. Os áudios estão em "${r.arquivos.split('\\').pop()}", ao lado dele: pode mover os dois juntos.`); })
+    .catch(x => toast(x.message, 'er'))
+    .finally(() => { bt.disabled = false; bt.textContent = txt; });
+};
+$('btPasta').onclick = () => api('/api/abrir', {pasta: PJ.pasta}).catch(x => toast(x.message, 'er'));
+
+/* ======================= JANELINHA DE PROGRESSO ======================= */
+async function acompanhar() {
+  clearTimeout(ACOMP_T); ACOMP_T = null;   // um vigia só (esconder/mostrar várias vezes não multiplica os pedidos)
+  let t;
+  try { t = await api('/api/progresso'); }
+  catch (e) { if (RODANDO) ACOMP_T = setTimeout(acompanhar, 3000); return; }   // a faixa vermelha (sinal de vida) avisa se o app caiu
+  const antes = RODANDO; RODANDO = !!t.rodando;
+  if (antes !== RODANDO) desenharMotor();   // trava/destrava a escolha de conta (só quando muda: não apaga a dica)
+  if (t.rodando && t.inicio) RUN_INI = t.inicio * 1000;   // hora em que o trabalho começou (vale também depois de recarregar)
+  else if (t.rodando && !antes) RUN_INI = RUN_INI || Date.now();
+  desenharModal(t, antes || t.rodando); atualizarBotao(); desenharPodcastTopo();
+  $('pillGer').classList.toggle('esc', !(t.rodando && MODAL_OCULTO));
+  if (t.rodando) { $('pillGer').textContent = `${t.tipo === 'corrigir' ? 'Regravando' : t.tipo === 'elementos' ? 'Reações' : 'Gerando'} ${t.feitas}/${t.total} ▸`; ACOMP_T = setTimeout(acompanhar, 1000); return; }
+  if (antes) { carregarMotor(true); await terminou(t); }   // gastou: créditos novos
+}
+$('pillGer').onclick = () => { MODAL_OCULTO = false; acompanhar(); };
+function desenharModal(t, vigiando) {
+  const m = $('modal'), cx = $('cxModal');
+  const erro = t.log.some(l => /ERRO|PAROU/.test(l)), fim = !t.rodando && t.log.some(l => l.includes('FIM') || l.includes('PAROU'));
+  // terminou com problema: só mostra se ele estava acompanhando (recarregar a página não reabre um aviso velho)
+  if ((!t.rodando && !(fim && erro && vigiando)) || MODAL_OCULTO) { m.classList.add('esc'); return; }
+  const pct = t.total ? 100 * t.feitas / t.total : 0;
+  let eta = '';
+  if (t.rodando && t.feitas > 0 && RUN_INI) { const falta = (Date.now() - RUN_INI) / 1000 / t.feitas * (t.total - t.feitas); if (falta >= 10) eta = ` · faltam ~${tempo(falta)} (pronto por volta das ${new Date(Date.now() + falta * 1000).toTimeString().slice(0, 5)})`; }
+  const aberto = cx.dataset.det === '1' || (!t.rodando && erro);
+  // antes da 1ª fala (clonando voz no HeyGen leva ~30 s por voz) o contador fica parado em 0: mostra o passo em andamento
+  const passo = t.agora ? 'agora: ' + t.agora : (t.feitas === 0 && t.log.length ? t.log[t.log.length - 1].replace(/^\d\d:\d\d:\d\d\s*/, '') : '');
+  const aClonar = t.rodando && t.feitas === 0 && !t.agora && /clon|Enviando a voz/i.test(passo);
+  cx.innerHTML = `<div class="row"><b style="font-size:15px">${t.rodando ? (t.tipo === 'gerar' ? 'Gerando as falas…' : t.tipo === 'elementos' ? 'Gerando as reações…' : 'Regravando…') : (erro ? 'Terminou com problemas' : 'Pronto')}</b>
+      <span class="desc" style="margin-left:auto">gasto até agora: ${nf(t.gasto)} caracteres</span></div>
+    <div class="prog"><div style="width:${pct}%"></div></div>
+    <div class="row"><span>${t.feitas} de ${t.total}${eta}</span><span class="desc" style="margin-left:auto;text-align:right">${t.rodando && t.agora ? 'agora: ' + esc(t.agora) : ''}</span></div>
+    ${aClonar ? `<div class="desc" style="margin-top:8px">⏳ Preparando as vozes no HeyGen (cada uma leva ~30 s; só na primeira vez). Não travou.<br><span style="color:var(--tx)">${esc(passo)}</span></div>` : ''}
+    ${t.rodando ? '<div class="desc" style="margin-top:10px">Pode esconder: continua em segundo plano e avisa quando terminar.</div>' : ''}
+    ${aberto ? `<div id="log">${esc(t.log.join('\n'))}</div>` : ''}
+    <div class="row" style="margin-top:14px"><button class="mini" id="mdDet">${aberto ? '▾ esconder detalhes' : '▸ ver detalhes'}</button>
+      <span style="margin-left:auto" class="row">${t.rodando ? '<button id="mdEsc">Esconder</button><button id="mdParar">Parar</button>' : '<button class="pri" id="mdOk" style="padding:7px 18px">Fechar</button>'}</span></div>`;
+  m.classList.remove('esc');
+  $('mdDet').onclick = () => { cx.dataset.det = aberto ? '0' : '1'; desenharModal(t, vigiando); };
+  if ($('mdEsc')) $('mdEsc').onclick = () => { MODAL_OCULTO = true; m.classList.add('esc'); acompanhar(); };
+  // 30/11/2026 (Murilo: "me deixe tirar essa tela da frente"): Parar some com a janela NA HORA; o que estiver no meio
+  // (uma voz sendo preparada, uma fala sendo paga) termina sozinho em segundo plano e o botão volta quando acabar
+  if ($('mdParar')) $('mdParar').onclick = async () => { PAROU_EU = true; MODAL_OCULTO = true; m.classList.add('esc'); await api('/api/parar', {}).catch(() => {});
+    toast('Parando… a janela saiu da frente. Termina o que estava no meio (alguns segundos) e o botão volta; o que já foi pago fica salvo.'); };
+  if ($('mdOk')) $('mdOk').onclick = () => { MODAL_OCULTO = true; m.classList.add('esc'); };
+  const lg = $('log'); if (lg) lg.scrollTop = 1e9;
+}
+async function terminou(t) {
+  RUN_INI = 0; const erro = t.log.some(l => /ERRO|PAROU/.test(l));
+  await carregarProjetos();
+  const parou = t.log.some(l => l.includes('Parado por você'));
+  if (t.tipo === 'elementos') {
+    if (PROJ === t.projeto) { await recarregarProjeto(); SEL = 'completo'; await selecionar('completo'); desenharTudo(); }
+    if (erro) { MODAL_OCULTO = false; desenharModal(t, true); }
+    else { const fora = t.log.filter(l => l.includes('Aviso:')).map(l => l.split('Aviso: ')[1]);
+      toast(`✓ Reações prontas · gasto real: ${nf(t.gasto)} caracteres.` + (fora.length ? ' ' + fora.join(' ') : ''), fora.length ? 'er' : 'ok'); }
+    return;
+  }
+  if (t.tipo === 'corrigir') {
+    const env = ENVIADO; ENVIADO = null;
+    if (!PROJ || t.projeto !== PROJ || !env || env.projeto !== PROJ) {   // ele foi para outro projeto enquanto regravava: não mexe no que está aberto
+      toast(erro ? `A regravação de "${t.projeto}" terminou com erro (abra o projeto para ver).` : `✓ "${t.projeto}" regravado · gasto real: ${nf(t.gasto)} caracteres.`, erro ? 'er' : 'ok');
+      atualizarBotao(); return;
+    }
+    await recarregarProjeto();
+    // só sai da lista de pendentes o que foi regravado de verdade (o arquivo mudou) e que ele não mexeu enquanto rodava
+    for (const n of Object.keys(env.textos)) {
+      const f = PJ.falas[n]; if (!f || f.v === env.v[n]) continue;   // não chegou a ser regravada (parou/erro): continua pendente
+      if (EDITS[n] === env.textos[n]) delete EDITS[n];
+      delete MARCAS[n];   // marcas apontavam para as frases do áudio velho
+    }
+    for (const [p, vz] of Object.entries(env.vozes)) {
+      if (VNOVA[p] && VNOVA[p].id === vz.id && PJ.falas.filter(f => f.personagem === p).every(f => f.voz === vz.id)) delete VNOVA[p];
+    }
+    PLANO = null;
+    const aviso = erro ? {tipo: 'er', txt: 'Algumas regravações deram erro (veja os detalhes). O que não deu erro já foi aplicado.'}
+      : parou ? {tipo: 'warn', txt: `Você parou: ${t.feitas} de ${t.total} regravada${t.feitas > 1 ? 's' : ''} (gasto real: ${nf(t.gasto)} caracteres). O que faltou continua pendente.`}
+      : {txt: `✓ ${t.feitas} fala${t.feitas > 1 ? 's' : ''} regravada${t.feitas > 1 ? 's' : ''} · gasto real: ${nf(t.gasto)} caracteres. Áudio completo e XML atualizados. Dá para desfazer.`};
+    if (!AVISO_C || AVISO_C.tipo !== 'warn' || erro || parou) AVISO_C = aviso;   // o aviso de "voz antiga" (se aparecer) não apaga o resultado
+    desenharTudo(); pedirEstimativa(true);
+    return;
+  }
+  if (!t.arquivos.length && parou && PAROU_EU && !t.gasto) {   // ele mesmo parou e nada foi gasto: não volta a janela na frente
+    PAROU_EU = false; toast('Parado. Nada foi gerado nem gasto: pode trocar a copy e gerar de novo.'); atualizarBotao(); return;
+  }
+  PAROU_EU = false;
+  if (!t.arquivos.length) {   // não saiu nada: mostra o porquê mesmo que a janelinha estivesse escondida
+    MODAL_OCULTO = false; desenharModal(t, true);
+    if (!erro && parou) toast('Você parou antes da primeira fala ficar pronta. Nada foi gerado.', 'er');
+    atualizarBotao(); return;
+  }
+  const fala = typeof SEL === 'number' ? SEL : null;
+  SUJO = false; ESTR = false;
+  await abrirProjeto(t.projeto, {recemGerado: true, fala});
+  AVISO_C = erro ? {tipo: 'er', txt: 'Algumas falas deram erro (veja os detalhes). Clique em Gerar de novo: só o que faltou é gerado.'}
+    : parou ? {tipo: 'warn', txt: `Você parou: ${t.arquivos.length} de ${t.total} prontas (gasto real: ${nf(t.gasto)} caracteres). O que já está pronto não é pago de novo.`}
+    : {txt: `✓ Pronto · gasto real: ${nf(t.gasto)} caracteres. Ouça, corrija o que precisar e pegue o XML.`};
+  if (!EDITANDO) desenharFala();
+}
+
+/* ======================= SINAL DE VIDA ======================= */
+let FALHAS_VIVO = 0, VERSAO_TELA = null;
+const JANELA_ID = Math.random().toString(36).slice(2);   // cada janela tem o seu: fechar uma não desliga o servidor da outra
+// atualiza sozinho (regra do Murilo de 22/11/2026): a tela mudou no disco -> recarrega se ele não tem nada por fazer aqui;
+// senão mostra a faixa "versão nova" e ele recarrega quando quiser (nunca perde texto editado, marcas ou o que está tocando)
+function telaParada() {
+  const modais = [...document.querySelectorAll('.modal')].some(m => !m.classList.contains('esc'));
+  return !RODANDO && !EDITANDO && !ESTR && !Object.keys(EDITS).length && !Object.keys(MARCAS).length && player.paused && !modais
+    && !(PJ && PJ.rascunho) && !document.activeElement?.matches?.('input, textarea, select');
+}
+async function vivo() {
+  try {
+    const j = await (await fetch('/api/vivo?j=' + JANELA_ID)).json(); FALHAS_VIVO = 0; $('faixa').classList.add('esc');
+    if (j.tela) {
+      if (VERSAO_TELA === null) VERSAO_TELA = j.tela;
+      else if (j.tela !== VERSAO_TELA) { if (telaParada()) location.reload(); else $('faixaNova').classList.remove('esc'); }
+    }
+  } catch (e) { if (++FALHAS_VIVO >= 3) $('faixa').classList.remove('esc'); }   // 3 falhas seguidas: o servidor parou
+}
+setInterval(vivo, 10000); vivo();
+$('faixaNova').onclick = () => location.reload();
+// dentro do Montador a moldura pode sumir e voltar: não desliga por isso (sem sinal por 10 min o servidor sai sozinho)
+window.addEventListener('pagehide', () => { if (window.parent !== window) return; try { navigator.sendBeacon('/api/fechando?j=' + JANELA_ID); } catch (e) {} });   // recarregar volta a mandar sinal em ~1 s
+
+/* ---------- DENTRO DO DUCK MONTADOR (30/10/2026): aba Áudio ----------
+   O Montador abre esta tela dentro dele e manda a copy da task (título + texto). Já tem projeto com esse título = abre o
+   projeto; senão lê o roteiro e sugere as vozes (nada é gerado: só gasta no botão amarelo). Só aceita mensagem da janela
+   que contém esta (o Montador, também neste PC). */
+const NO_MONTADOR = window.parent !== window;
+window.addEventListener('message', async e => {
+  const d = e.data || {};
+  if (!NO_MONTADOR || e.source !== window.parent || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(e.origin) || d.tipo !== 'duck-copia') return;
+  await PRONTO_P;
+  // mesma limpeza de nome que o servidor faz ao gerar
+  const limpo = String(d.titulo || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80).replace(/[ .]+$/, '');
+  const existente = PROJS.find(p => p.nome.toLowerCase() === limpo.toLowerCase());
+  if (existente) { if (PROJ !== existente.nome) await abrirProjeto(existente.nome); return; }
+  const texto = d.texto || '';
+  if (!texto.trim()) return toast('A copy desta task veio vazia.', 'er');   // não apaga o que está na tela
+  if (PJ && PJ.rascunho && $('titulo').value === d.titulo) return;   // já está com esta copy na tela
+  if ((SUJO || ESTR || pendentes()) && !confirm(`Trocar o que está na tela pela copy de ${d.titulo}?`)) return;
+  $('titulo').value = d.titulo || ''; $('roteiro').value = texto;
+  const l1 = (texto.split('\n').find(x => x.trim()) || '');
+  await organizar(texto, {semSujar: true});   // veio pronta da task: só vira "alterada" quando ele editar
+  // recado do copywriter no topo ("Editor: aqui vamos construir…") não é falado e seria pago. Só tira se PARECE recado e
+  // há outras falas; texto falado antes do 1º personagem fica, com aviso (apagar fala sem ninguém ver sairia no áudio final).
+  if (PJ && PJ.falas[0] && PJ.falas[0].personagem === 'NARRADOR' && !/^\s*[\[(]?narrador[\])]?\s*:/i.test(l1) && PJ.falas.length > 1) {
+    if (/^\s*(editor|editora|edi[cç][aã]o|nota|note|obs|recado|copywriter|briefing)\b/i.test(l1)) {
+      PJ.falas.shift(); delete PJ.vozes.NARRADOR; desenharTudo(); pedirCusto(true); toast('Tirei o recado do copywriter do topo da copy (não é falado).');
+    } else toast('Confira a fala 01: o texto antes do primeiro personagem ficou como NARRADOR. Se for recado, tire no ✕.', 'er');
+  }
+  // 02/11 (8-128): o título "MICRO LEAD 8-128:" virava personagem e a "fala" dele eram os links de referência de cada
+  // mulher ("Mulher 01: https://…"): seria pago no Gerar. Tira só falas que são o título ou SÓ links (linha a linha).
+  const soLink = l => !l.trim() || /^\s*([^:]{1,30}:\s*)?https?:\/\/\S+\s*$/.test(l);
+  if (PJ && PJ.falas) {
+    const fora = PJ.falas.filter(f => /^(MICRO\s*)?LEAD\b/i.test(f.personagem) || String(f.texto || '').split('\n').every(soLink));
+    if (fora.length) {
+      PJ.falas = PJ.falas.filter(f => !fora.includes(f));
+      for (const f of fora) if (!PJ.falas.some(g => g.personagem === f.personagem)) delete PJ.vozes[f.personagem];
+      desenharTudo(); pedirCusto(true); toast(`Tirei ${fora.length === 1 ? 'o título da copy (com os links de referência)' : fora.length + ' trechos que são título ou só links'}: não são falados.`);
+    }
+  }
+});
+const PRONTO_P = iniciar();
+if (NO_MONTADOR) PRONTO_P.finally(() => window.parent.postMessage({ tipo: 'duck-gerador-pronto' }, '*'));
+</script>
+</body>
+</html>
